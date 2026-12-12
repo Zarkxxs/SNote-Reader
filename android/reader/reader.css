@@ -1,0 +1,102 @@
+html {
+  color: #202021;
+  background: #fafafa;
+  --surface: #ffffff;
+  --chip: #efeff0;
+  --accent: #29292b;
+  --shadow: #2826481f;
+  --outline: #dedee0;
+  font: 14px Roboto, system-ui, sans-serif;
+}
+html[data-appearance="dark"] {
+  color-scheme: dark;
+  color: #f5f5f5;
+  background: #101011;
+  --surface: #232324;
+  --chip: #343435;
+  --accent: #e6e6e7;
+  --shadow: #0005;
+  --outline: #424244;
+}
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; text-align: center; overflow: hidden; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem .75rem;
+  padding: .4rem .45rem;
+  margin-bottom: .7rem;
+  border-bottom: 1px solid var(--outline);
+  background: var(--surface);
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+.pager, .settings { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+output { min-width: 3rem; padding: 0 .15rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+button, select {
+  min-height: 2.7rem;
+  border: 0;
+  border-radius: 2rem;
+  background: var(--chip);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  padding: 0 .45rem;
+}
+button { min-width: 2.7rem; font-size: 1.65rem; }
+select { max-width: 10rem; }
+button:disabled, select:disabled { opacity: .45; }
+main { min-height: 0; flex: 1; }
+#paged { display: flex; align-items: start; justify-content: center; }
+#paged img { display: block; max-width: 100%; max-height: 100%; border-radius: .35rem; }
+#vertical { position: relative; overflow: auto; overscroll-behavior-y: contain; }
+.page-slot {
+  position: relative;
+  width: min(100%, 46rem);
+  aspect-ratio: 1 / 1.414;
+  display: grid;
+  place-items: center;
+  margin: 0 auto .55rem;
+  border-radius: .35rem;
+  background: var(--surface);
+  box-shadow: 0 1px 4px var(--shadow);
+  overflow: hidden;
+}
+.page-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+@media (min-width: 720px) {
+  .controls { align-self: stretch; padding: .35rem .8rem; gap: 1.4rem; }
+}
+
+#paged { position: relative; }
+.zoom-ready canvas { display: none; pointer-events: none; }
+.zooming .zoom-ready img { visibility: hidden; }
+.zooming .page-slot.zoom-ready canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.zooming #paged.zoom-ready canvas { display: block; position: absolute; top: 0; width: 100%; height: 100%; object-position: center top; object-fit: contain; }
+
+
+#reader-settings { position: absolute; inset-inline-end: .6rem; font-size: .9rem; padding: 0 .9rem; }
+.reader-panel {
+  position: absolute; inset-inline-end: .6rem; top: calc(100% + .35rem);
+  display: grid; gap: .5rem; width: min(15rem, calc(100vw - 2rem));
+  padding: 1rem; text-align: start; background: var(--surface);
+  border: 1px solid var(--outline); border-radius: 1rem; box-shadow: 0 .4rem 1.5rem var(--shadow);
+  animation: settings-enter 160ms ease-out;
+}
+.reader-panel label { display: flex; align-items: center; justify-content: space-between; font-weight: 500; }
+.reader-panel select { max-width: none; margin-bottom: .5rem; padding-inline: .75rem; }
+.reader-panel input, #opening { accent-color: #ce5030; }
+#opening { align-self: center; width: 5rem; height: .55rem; margin-bottom: .65rem; }
+@keyframes settings-enter { from { opacity: 0; transform: translateY(-.3rem); } }
+@media (prefers-reduced-motion: reduce) { .reader-panel { animation: none; } }
+@media (max-width: 420px) { .controls:has(#reader-settings) { justify-content: flex-start; padding-inline-end: 6rem; } }
+
+#pdf-pages { position: relative; overflow: auto; }
+#pdf-pages[data-layout="horizontal"] { display: flex; scroll-snap-type: x mandatory; }
+.pdf-sheet { box-sizing: border-box; width: 100%; height: 100%; display: grid; place-items: center; }
+[data-layout="horizontal"] .pdf-sheet { flex: 0 0 100%; scroll-snap-align: start; }
+.pdf-sheet img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+#pdf-opening { position: absolute; z-index: 2; inset: 3.8rem auto auto 50%; transform: translateX(-50%);
+  width: 5rem; height: .55rem; accent-color: #ce5030; }

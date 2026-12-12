@@ -1,0 +1,36 @@
+[package]
+name = "snote-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+sdocx = { path = "../../sdocx-sdocx-wasm-v1.2.0/crates/sdocx", features = ["render"] }
+resvg = "0.47.0"
+slint = { version = "=1.14.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software"] }
+serde_json = "1"
+png = "0.18"
+
+serde = {version="1",features=["derive"]}
+sha2="0.10"
+base64="0.22"
+getrandom="0.3"
+url="2"
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }
+windows = { version = "0.58", features = ["Data_Pdf", "Foundation", "Storage_Streams", "Win32_System_WinRT"] }
+reqwest = { version="0.12", default-features=false, features=["blocking","native-tls","json"] }
+windows-sys={version="0.59",features=["Win32_Security_Cryptography","Win32_Foundation","Win32_UI_Shell","Win32_UI_WindowsAndMessaging"]}
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rfd = "0.15"
+reqwest = { version="0.12", default-features=false, features=["blocking","rustls-tls","json"] }
+
+[profile.release]
+opt-level = 2
+strip = true
+codegen-units = 16
+
+[build-dependencies]
+serde_json="1"

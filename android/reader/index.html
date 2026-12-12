@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Read note</title>
+<link rel="stylesheet" href="reader.css">
+<div class="controls">
+  <div class="pager">
+  <button id="previous" aria-label="Previous page" disabled>‹</button>
+  <output id="status" role="status">Opening note…</output>
+  <button id="next" aria-label="Next page" disabled>›</button>
+  </div>
+  <button id="reader-settings" aria-controls="settings-panel" aria-expanded="false">Settings</button>
+  <section id="settings-panel" class="reader-panel" aria-label="Reader settings" hidden>
+    <label for="layout">Page layout</label>
+    <select id="layout" disabled>
+      <option value="paged">Single page</option>
+      <option value="vertical">Vertical scroll</option>
+    </select>
+    <label for="color">Page appearance</label>
+    <select id="color" disabled>
+      <option value="auto">Original note</option>
+      <option value="dark">Dark page</option>
+      <option value="light">Light page</option>
+    </select>
+    <label for="ink">Ink width <output id="ink-value" for="ink">250%</output></label>
+    <input id="ink" type="range" min="50" max="350" step="5" value="250" disabled>
+  </section>
+</div>
+<progress id="opening" aria-label="Preparing note"></progress>
+<main id="paged"><img id="page" alt="Note page" hidden></main>
+<main id="vertical" aria-label="Vertically scrolling pages" hidden></main>
+<script type="module" src="reader.js"></script>
