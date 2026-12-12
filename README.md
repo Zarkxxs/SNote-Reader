@@ -14,13 +14,26 @@ The same handwritten SDOCX page before and after adjusting the ink. The original
 
 ## Downloads
 
-| Platform | Download | Requirements |
-| --- | --- | --- |
-| Windows x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | Windows 10 or 11 |
-| Linux x86-64 | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | glibc desktop with X11 or Wayland |
-| Android | [Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) | Android 7+ and Google Play services for Drive |
+### Choose a desktop edition
 
-[SHA-256 checksums](downloads/SHA256SUMS) cover all three downloads. The Android APK is a debug build for testing. The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux. Desktop downloads support local files immediately. To connect Drive, follow [Google Drive setup](#google-drive-setup).
+**Drive-free by default**
+
+Download the Windows EXE or Linux AppImage below to read local files immediately. No Google account is required. You can enable sync later with [your own OAuth client](#google-drive-setup).
+
+**With Google Drive**
+
+Look for assets named `With-Drive` under [GitHub Releases](https://github.com/Zarkxxs/SNote-Reader/releases). Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed. If no such assets are listed, a preconfigured release is not yet available.
+
+| Platform | Drive-free by default | With Google Drive |
+| --- | --- | --- |
+| Windows 10 or 11 x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | [Look for the With-Drive EXE](https://github.com/Zarkxxs/SNote-Reader/releases) |
+| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [Look for the With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases) |
+
+### Android
+
+[Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
+
+[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Release assets have separate checksums. The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
 
 ### First run
 
@@ -57,7 +70,7 @@ Drive uses the `drive.file` scope and lists app-managed files. It does not mirro
 
 | Build | What to do |
 | --- | --- |
-| Desktop release marked **Drive included** | Choose **Google Drive → Connect Google Drive**, sign into your own account in the browser and approve access. You do not need a client JSON. |
+| Desktop release marked **With-Drive** | Choose **Google Drive → Connect Google Drive**, sign into your own account in the browser and approve access. You do not need a client JSON. |
 | Windows EXE or Linux AppImage from this repository's `downloads/` folder | Local reading works immediately. For Drive, supply a Desktop OAuth client at runtime as described below. No rebuild is needed. |
 | Android APK from this repository | Choose **Account → Connect Google Drive**. The APK uses its registered package and signing certificate. |
 
