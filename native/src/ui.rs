@@ -174,6 +174,11 @@ slint::slint! {
         in-out property <bool> create-folder;
         in-out property <string> new-folder;
         in-out property <string> import-error;
+        in-out property <bool> settings-open;
+        in-out property <string> download-path;
+        in-out property <bool> custom-downloads;
+        in-out property <bool> saving-location;
+        in-out property <string> location-status;
         callback cloud(string,int);
         callback choose();
         callback go(int);
@@ -193,6 +198,10 @@ slint::slint! {
         forward-focus: keys;
         keys := FocusScope {
             key-pressed(e) => {
+                if root.settings-open {
+                    if e.text==Key.Escape {root.settings-open=false;}
+                    return accept;
+                }
                 if root.import-files.length>0 {
                     if e.text==Key.Escape {root.cloud("cancel-import",-1);}
                     return accept;
@@ -231,6 +240,7 @@ slint::slint! {
                     Text {height:34px; vertical-alignment:center; text: "SNote Reader"; color: Colors.fg; font-size: 16px; font-weight: 700;}
                     if root.file != "": Divider {}
                     Text { height:34px;vertical-alignment:center;text: root.file; color: Colors.muted; overflow: elide; horizontal-stretch: 1; font-size: 14px; }
+                    Action {label:"Settings";hit=>{keys.focus();root.location-status="";root.settings-open=true;}}
                     ThemeButton {clicked=>{root.dark=!root.dark;}}
                     Action {label: "Open file"; primary: true; hit => {root.choose();}}
                 }
@@ -485,6 +495,34 @@ slint::slint! {
             if root.message != "": Rectangle {
                 height:36px; background:Colors.surface;
                 Text {x:14px;width:parent.width - 28px;text:root.message; color:Colors.fg; overflow:elide; font-size:13px;}
+            }
+        }
+        if root.settings-open: Rectangle {
+            x:0px;y:0px;width:100%;height:100%;background:#10102088;
+            TouchArea {clicked=>{root.settings-open=false;}}
+            Rectangle {
+                width:510px;height:306px;background:Colors.surface;border-radius:14px;border-color:Colors.stroke;border-width:1px;
+                TouchArea {}
+                VerticalLayout {
+                    padding:22px;spacing:9px;
+                    Text {text:"Settings";color:Colors.fg;font-size:21px;font-weight:700;height:30px;}
+                    Text {text:"Google Drive downloads";color:Colors.fg;font-size:15px;font-weight:600;height:24px;}
+                    Rectangle {
+                        background:Colors.desk;border-radius:7px;height:58px;
+                        Text {x:10px;width:parent.width - 20px;height:parent.height;vertical-alignment:center;
+                            text:root.download-path=="" ? "Location unavailable" : root.download-path;
+                            wrap:char-wrap;overflow:elide;font-size:13px;color:Colors.fg;}
+                    }
+                    Text {text:"New downloads go into a separate subfolder for each account. Existing offline files stay available in their original folders.";color:Colors.muted;wrap:word-wrap;font-size:13px;height:41px;}
+                    Text {text:root.saving-location ? "Checking folder..." : root.location-status;color:Colors.muted;wrap:word-wrap;font-size:13px;overflow:elide;vertical-stretch:1;}
+                    HorizontalLayout {
+                        spacing:6px;height:34px;
+                        Action {label:"Choose folder";primary:true;enabled:!root.busy && root.download-path!="";hit=>{root.cloud("downloads",-1);}}
+                        Action {label:"Use default";enabled:root.custom-downloads && !root.busy;hit=>{root.cloud("default-downloads",-1);}}
+                        Rectangle {horizontal-stretch:1;}
+                        Action {label:"Done";hit=>{root.settings-open=false;}}
+                    }
+                }
             }
         }
         if root.import-files.length>0: Rectangle {

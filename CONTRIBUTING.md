@@ -41,7 +41,7 @@ The optional GUI example `check` expects two 11-page documents, SDOCX first, wit
 
 - Open a long note, zoom while scrolling, switch reading modes and jump between the first and last pages. Check the toolbar and dialogs in both themes.
 - Swap two colors, reset ink and reopen the note. Rename a bookmark, remove another from the sidebar and reopen the document. Check that the renamed entry survives and the removed one stays deleted.
-- Use a disposable Drive folder. Verify filed notes stay out of the root list and remain discoverable through root search. Import multiple documents, decline a duplicate, cancel a download, then reopen a cached document offline. Verify changes on a second device before testing trash.
+- Choose a temporary download folder in Settings, download a test file, restart, and confirm offline access after restoring the default. Use a disposable Drive folder. Verify filed notes stay out of the root list and remain discoverable through root search. Import multiple documents, decline a duplicate, cancel a download, then reopen a cached document offline. Verify changes on a second device before testing trash.
 - On Android test sharing one and multiple files, rotating the device, opening a PDF and reading offline. On Linux test the file picker, keyring and both X11 and Wayland where available.
 
 ### Before submitting

@@ -27,3 +27,9 @@ Supply a verified x86-64 AppImage type 2 runtime as runtime-x86_64.
 
     cargo build --locked --release --manifest-path native/Cargo.toml
     python3 native/appimage.py native/target/release/snote-native runtime-x86_64 SNoteReader-Linux-x86_64.AppImage
+
+## Download location
+
+Open **Settings** in the top bar and click **Choose folder** under Google Drive downloads. Choose a private, writable folder. The setting applies to future downloads on this device and persists after a restart. Each account has its own subfolder. Use **Use default** to return to the original location.
+
+Existing files remain in place and are still available while their folders are accessible. Sign-in data, the library index and bookmarks stay in the app data directory. If you disconnect a storage device, reconnect it or choose a different download location before downloading more notes.

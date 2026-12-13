@@ -18,6 +18,7 @@ use std::{
 };
 
 enum Task {
+    Downloads(Option<PathBuf>),
     Connect,
     Logout,
     Sync,
@@ -28,7 +29,7 @@ enum Task {
     Upload(Vec<(PathBuf, Option<String>)>, String),
 }
 enum Update {
-    Library(String, PathBuf, Vec<Item>),
+    Library(String, PathBuf, Vec<Item>, (PathBuf, bool, Vec<PathBuf>)),
     Progress(String, f32),
     Open(PathBuf, String, String),
     Imported(String),
@@ -44,10 +45,19 @@ fn size(n: u64) -> String {
     }
 }
 fn snapshot(d: &Drive) -> Update {
-    Update::Library(d.session.email.clone(), d.dir.clone(), d.items.clone())
+    Update::Library(
+        d.session.email.clone(),
+        d.dir.clone(),
+        d.items.clone(),
+        d.locations(),
+    )
 }
 fn execute(d: &mut Drive, task: Task, cancel: &AtomicBool, tx: &Sender<Update>) -> Result<String> {
     match task {
+        Task::Downloads(folder) => {
+            d.set_downloads(folder)?;
+            return Ok("Download location saved.".into());
+        }
         Task::Connect => {
             d.connect(cancel)?;
             return Ok("Connected to Google Drive".into());
@@ -213,6 +223,7 @@ pub struct Cloud {
     cancel: Arc<AtomicBool>,
     items: Vec<Item>,
     dir: PathBuf,
+    locations: Vec<PathBuf>,
     folder: String,
     query: String,
     editor: String,
@@ -238,6 +249,7 @@ impl Cloud {
                     return;
                 }
             };
+            let _ = tx.send(snapshot(&d));
             if d.session.account.is_empty() {
                 let _ = tx.send(Update::Done(if root.join("session.bin").exists() {
                     "Saved sign-in unavailable. Reconnect Google Drive.".into()
@@ -245,8 +257,6 @@ impl Cloud {
                     String::new()
                 }));
             } else {
-                let _ = tx.send(snapshot(&d));
-
                 // The cached index is usable even before the network is available.
                 let _ = tx.send(Update::Done("Refreshing library…".into()));
                 let result = d.sync();
@@ -275,6 +285,7 @@ impl Cloud {
             cancel,
             items: vec![],
             dir: PathBuf::new(),
+            locations: vec![],
             folder: String::new(),
             query: String::new(),
             editor: String::new(),
@@ -310,7 +321,7 @@ impl Cloud {
             .enumerate()
             .filter(|(_, item)| visible_item(item, &self.folder, &self.query))
             .map(|(index, item)| {
-                let cached = item.cached(&self.dir);
+                let cached = item.existing(&self.locations).is_some();
                 let detail = if item.is_folder {
                     match counts.get(item.name.as_str()).copied().unwrap_or(0) {
                         0 => "Empty folder".into(),
@@ -343,7 +354,10 @@ impl Cloud {
     pub fn tick(&mut self, ui: &Reader, app: &mut State) {
         while let Ok(update) = self.updates.try_recv() {
             match update {
-                Update::Library(email, dir, items) => {
+                Update::Library(email, dir, items, (location, custom, dirs)) => {
+                    ui.set_download_path(location.to_string_lossy().as_ref().into());
+                    ui.set_custom_downloads(custom);
+                    self.locations = dirs;
                     if dir != self.dir {
                         self.folder.clear();
                         self.reset(ui);
@@ -378,6 +392,10 @@ impl Cloud {
                     self.folder = folder;
                 }
                 Update::Done(text) => {
+                    if ui.get_saving_location() {
+                        ui.set_location_status(text.clone().into());
+                        ui.set_saving_location(false);
+                    }
                     ui.set_cloud_status(text.into());
                     ui.set_progress(-1.);
                     ui.set_busy(false);
@@ -455,10 +473,25 @@ impl Cloud {
         }
         let item = self.items.get(index as usize).cloned();
         match cmd {
+            "downloads" | "default-downloads" => {
+                let folder = if cmd == "downloads" {
+                    let Some(selected) = rfd::FileDialog::new()
+                        .set_title("Choose a folder for offline downloads")
+                        .pick_folder()
+                    else {
+                        return;
+                    };
+                    Some(selected)
+                } else {
+                    None
+                };
+                ui.set_saving_location(true);
+                self.start(ui, Task::Downloads(folder), "Checking download location...")
+            }
             "connect" => self.start(ui, Task::Connect, "Complete sign-in in your browser…"),
             "sync" => self.start(ui, Task::Sync, "Syncing library…"),
             "logout" => {
-                if confirm("Sign out on this PC? Downloaded files remain in your local profile.") {
+                if confirm("Sign out on this PC? Downloaded files will stay on this device.") {
                     self.start(ui, Task::Logout, "Signing out…")
                 }
             }
@@ -473,10 +506,10 @@ impl Cloud {
                         self.folder = i.name;
                         self.reset(ui);
                         self.list(ui);
-                    } else if i.cached(&self.dir) {
+                    } else if let Some(path) = i.existing(&self.locations) {
                         app.open_drive(
                             ui,
-                            i.cache(&self.dir),
+                            path,
                             i.name,
                             format!(
                                 "{}:{}",

@@ -111,6 +111,9 @@ impl Item {
             ext(&self.name).unwrap_or("bin")
         ))
     }
+    pub fn existing(&self, dirs: &[PathBuf]) -> Option<PathBuf> {
+        dirs.iter().find(|d| self.cached(d)).map(|d| self.cache(d))
+    }
     pub fn cached(&self, dir: &Path) -> bool {
         !self.is_folder
             && self.cache(dir).metadata().is_ok_and(|m| {
@@ -118,7 +121,63 @@ impl Item {
             })
     }
 }
+// The library index and credentials always stay in the application data directory.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Downloads {
+    current: Option<PathBuf>,
+    previous: Vec<PathBuf>,
+}
+impl Downloads {
+    fn load(root: &Path) -> Self {
+        fs::read(root.join("downloads.json"))
+            .ok()
+            .and_then(|data| serde_json::from_slice::<Self>(&data).ok())
+            .filter(|s| s.current.iter().chain(&s.previous).all(|p| p.is_absolute()))
+            .unwrap_or_default()
+    }
+    fn change(&mut self, root: &Path, folder: Option<PathBuf>) -> Result<()> {
+        if let Some(path) = &folder {
+            if !path.is_absolute() || !path.is_dir() {
+                return Err("Choose an existing folder.".into());
+            }
+            let probe = path.join(format!(".snote-write-check-{}", std::process::id()));
+            drop(
+                fs::File::create_new(&probe)
+                    .map_err(|_| "Cannot write here. Choose a writable folder.")?,
+            );
+            fs::remove_file(probe)?;
+        }
+        let mut next = self.clone();
+        next.previous.retain(|p| Some(p) != folder.as_ref());
+        if let Some(old) = &self.current {
+            if Some(old) != folder.as_ref() {
+                next.previous.insert(0, old.clone());
+            }
+        }
+        next.current = folder;
+        save(&root.join("downloads.json"), &serde_json::to_vec(&next)?)?;
+        *self = next;
+        Ok(())
+    }
+    fn dirs(&self, account_dir: &Path) -> Vec<PathBuf> {
+        let Some(account) = account_dir.file_name() else {
+            return vec![];
+        };
+        let mut dirs = vec![
+            self.current
+                .as_ref()
+                .map(|p| p.join(account))
+                .unwrap_or_else(|| account_dir.to_owned()),
+        ];
+        if dirs[0] != account_dir {
+            dirs.push(account_dir.to_owned());
+        }
+        dirs.extend(self.previous.iter().map(|p| p.join(account)));
+        dirs
+    }
+}
 pub struct Drive {
+    downloads: Downloads,
     pub session: Session,
     pub items: Vec<Item>,
     pub dir: PathBuf,
@@ -145,6 +204,7 @@ impl Drive {
                 .unwrap_or_default()
         };
         Ok(Self {
+            downloads: Downloads::load(&root),
             root,
             dir,
             http,
@@ -153,6 +213,19 @@ impl Drive {
             api: "https://www.googleapis.com/drive/v3".into(),
             upload_url: "https://www.googleapis.com/upload/drive/v3/files".into(),
         })
+    }
+    pub fn locations(&self) -> (PathBuf, bool, Vec<PathBuf>) {
+        (
+            self.downloads
+                .current
+                .clone()
+                .unwrap_or_else(|| self.root.clone()),
+            self.downloads.current.is_some(),
+            self.downloads.dirs(&self.dir),
+        )
+    }
+    pub fn set_downloads(&mut self, folder: Option<PathBuf>) -> Result<()> {
+        self.downloads.change(&self.root, folder)
     }
     pub fn connect(&mut self, cancel: &AtomicBool) -> Result<()> {
         let mut next = Session::default();
@@ -408,10 +481,16 @@ impl Drive {
         cancel: &AtomicBool,
         mut report: impl FnMut(u64, u64),
     ) -> Result<PathBuf> {
-        let path = item.cache(&self.dir);
-        if item.cached(&self.dir) {
+        let dirs = self.downloads.dirs(&self.dir);
+        if let Some(path) = item.existing(&dirs) {
             return Ok(path);
         }
+        let dir = dirs.first().ok_or("Connect Google Drive first.")?;
+        if self.downloads.current.as_ref().is_some_and(|p| !p.is_dir()) {
+            return Err("Download folder unavailable. Choose another in Settings.".into());
+        }
+        fs::create_dir_all(dir)?;
+        let path = item.cache(dir);
         report(0, item.size);
         let mut response = self.send(
             self.http
@@ -423,7 +502,6 @@ impl Drive {
         if item.size != 0 && size != item.size {
             return Err("File changed on Drive. Sync and try again.".into());
         }
-        fs::create_dir_all(&self.dir)?;
         let tmp = path.with_extension(format!("{}.partial", std::process::id()));
         let result = (|| -> Result<()> {
             let mut file = fs::File::create(&tmp)?;
@@ -486,6 +564,42 @@ mod tests {
         assert!(key("bad/folder", "fake.pdf").is_err());
         assert!(key("", "test.exe").is_err());
         assert!(Item::parse(&json!({"id":"ignored","name":"other.pdf"})).is_none());
+    }
+    #[test]
+    fn download_locations() -> Result<()> {
+        let temp = std::env::temp_dir().join(format!("snote-location-{}", std::process::id()));
+        let root = temp.join("settings");
+        let account = root.join("account");
+        let custom = temp.join("Offline notes");
+        fs::create_dir_all(&custom)?;
+        let mut prefs = Downloads::default();
+        prefs.change(&root, Some(custom.clone()))?;
+        let mut prefs = Downloads::load(&root);
+        assert_eq!(prefs.dirs(&account)[0], custom.join("account"));
+        assert!(prefs.change(&root, Some(temp.join("missing"))).is_err());
+        assert_eq!(prefs.current.as_ref(), Some(&custom));
+        let note = Item {
+            name: "test.pdf".into(),
+            size: 3,
+            ..Item::default()
+        };
+        let custom_file = note.cache(&custom.join("account"));
+        fs::create_dir_all(custom.join("account"))?;
+        fs::write(&custom_file, b"pdf")?;
+        prefs.change(&root, None)?;
+        let dirs = Downloads::load(&root).dirs(&account);
+        assert_eq!(dirs[0], account);
+        assert_eq!(note.existing(&dirs), Some(custom_file.clone()));
+        assert!(
+            note.existing(&prefs.dirs(&root.join("different")))
+                .is_none()
+        );
+        fs::remove_file(custom_file)?;
+        fs::remove_file(root.join("downloads.json"))?;
+        for path in [custom.join("account"), custom, root, temp] {
+            fs::remove_dir(path)?;
+        }
+        Ok(())
     }
     #[test]
     fn simulated_drive() -> Result<()> {
@@ -620,8 +734,15 @@ mod tests {
         assert!(drive.items[0].is_folder);
         let mut item = drive.items[1].clone();
         let cancel = AtomicBool::new(false);
+        let custom = root.join("Custom offline files");
+        fs::create_dir(&custom)?;
+        drive.set_downloads(Some(custom.clone()))?;
         let mut progress = vec![];
         let cached = drive.download(&item, &cancel, |a, b| progress.push((a, b)))?;
+        assert_eq!(cached, item.cache(&custom.join("mock")));
+        assert!(drive.dir.join("library.json").is_file());
+        assert!(!custom.join("mock/library.json").exists());
+        drive.set_downloads(None)?;
         assert_eq!(progress.last(), Some(&(transfer_size, transfer_size)));
         assert_eq!(
             drive.download(&item, &cancel, |_, _| panic!("cached file fetched again"))?,
@@ -648,6 +769,9 @@ mod tests {
         for f in [cached, upload, drive.dir.join("library.json")] {
             fs::remove_file(f)?
         }
+        fs::remove_file(root.join("downloads.json"))?;
+        fs::remove_dir(custom.join("mock"))?;
+        fs::remove_dir(custom)?;
         fs::remove_dir(drive.dir)?;
         fs::remove_dir(root)?;
         Ok(())

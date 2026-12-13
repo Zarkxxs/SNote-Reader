@@ -47,3 +47,9 @@ From the native directory, run:
 The check example exercises two 11-page test fixtures in SDOCX and PDF order. It uses an isolated temporary directory. With SLINT_BACKEND=winit-software it also writes PNG previews there.
 
     cargo run --locked --release --example check -- path/to/note.sdocx path/to/sample.pdf
+
+## Download location
+
+Open **Settings** in the top bar and click **Choose folder** under Google Drive downloads. Choose a private, writable folder. The setting applies to future downloads on this device and persists after a restart. Each account has its own subfolder. Use **Use default** to return to the original location.
+
+Existing files remain in place and are still available while their folders are accessible. Sign-in data, the library index and bookmarks stay in the app data directory. If you disconnect a storage device, reconnect it or choose a different download location before downloading more notes.

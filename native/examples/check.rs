@@ -82,7 +82,11 @@ fn main() {
             match phase {
                 0 => {
                     ui.set_expanded(true);
-                    capture(&ui, "home");
+                    ui.set_download_path("D:/SNote Reader/Offline files".into());
+                    ui.set_custom_downloads(true);
+                    ui.set_settings_open(true);
+                    capture(&ui, "settings");
+                    ui.set_settings_open(false);
                     ui.set_expanded(true);
                     ui.set_signed_in(true);
                     ui.set_email("reader@example.test".into());

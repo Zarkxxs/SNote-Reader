@@ -22,18 +22,18 @@ Download the Windows EXE or Linux AppImage below to read local files immediately
 
 **With Google Drive**
 
-Download [v0.1.0](https://github.com/Zarkxxs/SNote-Reader/releases/tag/v0.1.0) for your platform using the links below. Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
+Download [the latest release](https://github.com/Zarkxxs/SNote-Reader/releases/latest) for your platform using the links below. Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
 
 | Platform | Drive-free by default | With Google Drive |
 | --- | --- | --- |
-| Windows 10 or 11 x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | [With-Drive EXE](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.0/SNoteReader-Windows-x64-With-Drive.exe) |
-| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.0/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
+| Windows 10 or 11 x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | [With-Drive EXE](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Windows-x64-With-Drive.exe) |
+| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
 
 ### Android
 
 [Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
 
-[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Use the [With-Drive checksums](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.0/SHA256SUMS.txt) for release assets. The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
+[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Use the [With-Drive checksums](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SHA256SUMS.txt) for release assets. The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
 
 ### First run
 
@@ -108,6 +108,12 @@ SNOTE_CLIENT_FILE="$HOME/private/snote-client.json" ./downloads/SNoteReader-Linu
 The library root shows folders with file counts and unfiled notes. Open a folder to see its files, then use **Back** to return. Search from the root to find notes across folders. Inside a folder, search is limited to that folder.
 
 **Import files** accepts multiple PDFs and notes. Select a destination once for the batch. Review replacement prompts before overwriting files. Rename, move and trash actions affect Drive. Downloads show progress. Signing out leaves cached files on disk.
+
+### Change the download location
+
+On Windows or Linux open **Settings** in the top bar. Under **Google Drive downloads**, click **Choose folder** and select a private, writable folder. The app remembers this choice on this device. New offline copies go into separate account subfolders with generated filenames. Click **Use default** to return to the original download location.
+
+Changing folders leaves existing files in place. The reader checks earlier locations for offline copies, so keep those folders accessible. Moving or deleting a cached file may require downloading it again. Sign-in data, bookmarks and the library index stay in the app data directory. The default download location is the `Drive` subfolder of that directory.
 
 | Platform | Local data directory | Saved sign-in |
 | --- | --- | --- |
