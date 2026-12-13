@@ -22,18 +22,18 @@ Download the Windows EXE or Linux AppImage below to read local files immediately
 
 **With Google Drive**
 
-Choose the Drive-enabled download for your platform below. Windows is on v0.1.2 and Linux remains on v0.1.1. Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
+Choose the Drive-enabled download for your platform below. **Both Linux v0.1.2 AppImages are untested on Linux.** Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
 
 | Platform | Drive-free by default | With Google Drive |
 | --- | --- | --- |
 | Windows 10 or 11 x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | [With-Drive EXE](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Windows-x64-With-Drive.exe) |
-| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.1/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
+| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
 
 ### Android
 
 [Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for ARM64 devices running Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
 
-[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. For Drive-enabled downloads, check [Windows v0.1.2](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.2/SHA256SUMS.txt) or [Linux v0.1.1](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.1/SHA256SUMS.txt). The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
+[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Check the [release checksums](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SHA256SUMS.txt) for all five release downloads.
 
 ### First run
 
