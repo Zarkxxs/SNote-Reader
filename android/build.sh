@@ -24,12 +24,16 @@ mkdir -p "$temp/assets/reader"
 cp reader/* "$temp/assets/reader/"
 if [[ -n "${SDOCX_WASM_DIR:-}" ]]; then
     wasm="$(realpath "$SDOCX_WASM_DIR")"
-elif [[ -f build/NotesReaderCloud.apk ]] &&
-     unzip -jq build/NotesReaderCloud.apk assets/reader/sdocx.js assets/reader/sdocx_bg.wasm -d "$temp" ; then
-    wasm="$temp"
 else
-    npm pack @twango/sdocx@1.2.0 --pack-destination "$temp" --cache "$temp/npm" --fetch-retries=0
-    tar -xzf "$temp/twango-sdocx-1.2.0.tgz" -C "$temp" package/sdocx.js package/sdocx_bg.wasm
+    npm pack @twango/sdocx@1.2.1 --pack-destination "$temp" --cache "$temp/npm" --fetch-retries=0
+    node -e '
+      const hash = require("node:crypto").createHash("sha512");
+      hash.update(require("node:fs").readFileSync(process.argv[1]));
+      if (hash.digest("base64") !== "I6BiXgG+KNQv45giwVA/vrxuju8JYfrJQjwDFRlyx6CZxv0FIhGMrB455orxDw8VSzA6zRsF84CCAOG6/SrtMA==") {
+        throw new Error("Unexpected sdocx 1.2.1 package checksum");
+      }
+    ' "$temp/twango-sdocx-1.2.1.tgz"
+    tar -xzf "$temp/twango-sdocx-1.2.1.tgz" -C "$temp" package/sdocx.js package/sdocx_bg.wasm
     wasm="$temp/package"
 fi
 cp "$wasm/sdocx.js" "$wasm/sdocx_bg.wasm" "$temp/assets/reader/"

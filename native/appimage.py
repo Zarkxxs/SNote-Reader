@@ -90,7 +90,7 @@ Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;
 """, 0o644),
-        "SDOCX-LICENSE.txt": ((ROOT.parent/"sdocx-sdocx-wasm-v1.2.0/LICENSE").read_bytes(), 0o644),
+        "SDOCX-LICENSE.txt": ((ROOT.parent/"sdocx-sdocx-wasm-v1.2.1/LICENSE").read_bytes(), 0o644),
         "README.txt": ((ROOT/"native/LINUX.md").read_bytes(), 0o644),
     }
     output = args.output

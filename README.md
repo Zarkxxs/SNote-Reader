@@ -132,13 +132,13 @@ Clone the project and renderer into the same parent directory. The renderer dire
 
 ```sh
 git clone https://github.com/Zarkxxs/SNote-Reader.git
-git clone --depth 1 --branch sdocx-wasm-v1.2.0 https://github.com/twangodev/sdocx.git sdocx-sdocx-wasm-v1.2.0
-git -C sdocx-sdocx-wasm-v1.2.0 rev-parse HEAD
+git clone --depth 1 --branch sdocx-wasm-v1.2.1 https://github.com/twangodev/sdocx.git sdocx-sdocx-wasm-v1.2.1
+git -C sdocx-sdocx-wasm-v1.2.1 rev-parse HEAD
 cd SNote-Reader
 cargo build --locked --release --manifest-path native/Cargo.toml
 ```
 
-Expected SDK commit `d0dd12443cd62dc42e609f1bb05c79e52cc41805`. Find the executable at `native/target/release/snote-native` with `.exe` on Windows unless `CARGO_TARGET_DIR` overrides the output path.
+Expected SDK commit `c2acf1e5bdf4e9fc60b84130733538602c4c6e1e`. Find the executable at `native/target/release/snote-native` with `.exe` on Windows unless `CARGO_TARGET_DIR` overrides the output path.
 
 For a Linux x86-64 package, obtain a verified `runtime-x86_64` from the [AppImage type 2 runtime project](https://github.com/AppImage/type2-runtime/releases). Run the package script from the repository root. Python is only needed for packaging.
 
@@ -155,7 +155,7 @@ cd android
 bash build.sh
 ```
 
-The script fetches `@twango/sdocx@1.2.0` or reuses reader assets from the previous local APK. Set `SDOCX_WASM_DIR` to a directory containing `sdocx.js` and `sdocx_bg.wasm` to use your own build. The script generates a local debug key if needed, checks the APK signature and writes `android/build/NotesReaderCloud.apk`.
+The script fetches `@twango/sdocx@1.2.1` and verifies the npm package checksum before extraction. Set `SDOCX_WASM_DIR` to a directory containing `sdocx.js` and `sdocx_bg.wasm` to use your own build. The script generates a local debug key if needed, checks the APK signature and writes `android/build/NotesReaderCloud.apk`.
 
 ## Contributing
 
@@ -163,4 +163,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the code map, verification commands, 
 
 ## Credits
 
-The native Rust reader and Android WebAssembly viewer use [twangodev/sdocx](https://github.com/twangodev/sdocx) 1.2.0. See the [SDK license](SDOCX-LICENSE.txt). The desktop interface uses [Slint](https://slint.dev/) and the renderer uses [resvg](https://github.com/linebender/resvg). Samsung Notes and Google Drive are products of their respective owners.
+The native Rust reader and Android WebAssembly viewer use [twangodev/sdocx](https://github.com/twangodev/sdocx) 1.2.1. See the [SDK license](SDOCX-LICENSE.txt). The desktop interface uses [Slint](https://slint.dev/) and the renderer uses [resvg](https://github.com/linebender/resvg). Samsung Notes and Google Drive are products of their respective owners.

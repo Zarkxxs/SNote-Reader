@@ -49,3 +49,5 @@ The optional GUI example `check` expects two 11-page documents, SDOCX first, wit
 Run `git diff --cached --check` and review `git diff --cached --stat`. Include the motivation, changes, verification and known limitations in the pull request. Add before and after screenshots for visual changes. Leave generated binaries out of routine source changes.
 
 Never commit OAuth JSON, tokens, signing keys, profiles, private documents or identifying logs. Do not include them in issues. For binary updates, build with `SNOTE_DESKTOP_CLIENT` unset, inspect the packaged contents, check the APK signature and update `downloads/SHA256SUMS`. Run `sha256sum -c SHA256SUMS` inside `downloads` to check integrity.
+
+See the [renderer benchmark results and reproduction steps](docs/renderer-benchmarks.md) for performance comparisons.

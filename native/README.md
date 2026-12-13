@@ -34,7 +34,7 @@ Slint uses its Windows graphics backend to display cached pages. To explicitly c
 
 ## Building and testing
 
-The source expects the sdocx 1.2.0 checkout at ../../sdocx-sdocx-wasm-v1.2.0 relative to this native folder. The project uses the Rust SDK in crates/sdocx. Upstream source is at https://github.com/twangodev/sdocx. The SDK license is GPL-3.0. The local Windows build used Rust 1.100.1 on x86_64-pc-windows-gnu and MinGW-w64.
+The source expects the sdocx 1.2.1 checkout at ../../sdocx-sdocx-wasm-v1.2.1 relative to this native folder. The project uses the Rust SDK in crates/sdocx. Upstream source is at https://github.com/twangodev/sdocx. The SDK license is GPL-3.0. The local Windows build used Rust 1.100.1 on x86_64-pc-windows-gnu and MinGW-w64.
 
 To build a shareable EXE with Google sign-in, set SNOTE_DESKTOP_CLIENT to the absolute path of the projectâ€™s downloaded Google Desktop OAuth JSON before compiling. The build includes only the installed-app client ID and client secret. Desktop client configuration is recoverable from the binary. Never put personal tokens or account data in the distribution. For public builds, leave that variable unset and configure SNOTE_CLIENT_FILE at runtime.
 
