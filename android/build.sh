@@ -41,7 +41,24 @@ if [[ ! -f build/debug.keystore ]]; then
     (umask 077; keytool -genkeypair -keystore build/debug.keystore -storepass android -keypass android \
         -alias androiddebugkey -dname 'CN=Notes Reader local build' -keyalg RSA -keysize 2048 -validity 10000)
 fi
-"$gradle" --no-daemon -PnotesAssets="$temp/assets" assembleDebug
+mkdir -p "$temp/jni"
+if [[ "${SNOTE_CLASSIC_ONLY:-0}" != 1 ]]; then
+    ndk="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/27.2.12479018}"
+    case "$(uname -s)" in
+        Linux*) host=linux-x86_64; suffix="" ;;
+        Darwin*) host=darwin-x86_64; suffix="" ;;
+        MINGW*|MSYS*) host=windows-x86_64; suffix=".cmd" ;;
+        *) echo "Unsupported NDK host"; exit 1 ;;
+    esac
+    linker="$ndk/toolchains/llvm/prebuilt/$host/bin/aarch64-linux-android24-clang$suffix"
+    [[ -f "$linker" ]] || { echo "Set ANDROID_NDK_HOME or SNOTE_CLASSIC_ONLY=1"; exit 1; }
+    export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$linker"
+    export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+    cargo build --release --locked --target aarch64-linux-android --manifest-path native/Cargo.toml --target-dir build/rust
+    mkdir -p "$temp/jni/arm64-v8a"
+    cp build/rust/aarch64-linux-android/release/libsnote_reader.so "$temp/jni/arm64-v8a/"
+fi
+"$gradle" --no-daemon -PnotesJni="$temp/jni" -PnotesAssets="$temp/assets" assembleDebug
 tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
 apk="$(find build/outputs/apk/debug -maxdepth 1 -type f -name '*-debug.apk' -print -quit)"
 "$tools/apksigner" verify "$apk"

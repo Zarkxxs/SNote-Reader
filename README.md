@@ -22,18 +22,18 @@ Download the Windows EXE or Linux AppImage below to read local files immediately
 
 **With Google Drive**
 
-Download [the latest release](https://github.com/Zarkxxs/SNote-Reader/releases/latest) for your platform using the links below. Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
+Choose the Drive-enabled download for your platform below. Windows is on v0.1.2 and Linux remains on v0.1.1. Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
 
 | Platform | Drive-free by default | With Google Drive |
 | --- | --- | --- |
 | Windows 10 or 11 x64 | [Windows EXE](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Windows-x64.exe) | [With-Drive EXE](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Windows-x64-With-Drive.exe) |
-| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
+| Linux x86-64 with glibc and X11 or Wayland | [Linux AppImage](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Linux-x86_64.AppImage) | [With-Drive AppImage](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.1/SNoteReader-Linux-x86_64-With-Drive.AppImage) |
 
 ### Android
 
-[Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
+[Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for ARM64 devices running Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
 
-[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Use the [With-Drive checksums](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SHA256SUMS.txt) for release assets. The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
+[SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. For Drive-enabled downloads, check [Windows v0.1.2](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.2/SHA256SUMS.txt) or [Linux v0.1.1](https://github.com/Zarkxxs/SNote-Reader/releases/download/v0.1.1/SHA256SUMS.txt). The Linux AppImage was cross-compiled and inspected on Windows and still needs testing on Linux.
 
 ### First run
 
@@ -154,6 +154,10 @@ Use Bash, JDK 17+, Android SDK platform 37 and build tools, Gradle 9.5, Node.js 
 cd android
 bash build.sh
 ```
+
+The ARM64 build uses the same sibling sdocx 1.2.1 checkout as desktop, Rust with `rustup target add aarch64-linux-android`, and NDK r27c. Set `ANDROID_NDK_HOME` if the NDK is outside `$ANDROID_HOME/ndk/27.2.12479018`. Run the script with `SNOTE_CLASSIC_ONLY=1` for a portable WebView-only build without Rust or the NDK.
+
+In the native SDOCX reader, swipe vertically, pinch to zoom or double-tap to switch between fit width and 200%. Tap the page counter to reset zoom. Open the three-dot menu for zoom, layout, page color, ink width or the classic viewer. Apply saves layout, color and ink width locally for all notes. Zoom resets each time you open a note. These preferences do not change the original file or sync to Drive. Native settings are saved separately from the classic viewer. PDFs still use the existing viewer.
 
 The script fetches `@twango/sdocx@1.2.1` and verifies the npm package checksum before extraction. Set `SDOCX_WASM_DIR` to a directory containing `sdocx.js` and `sdocx_bg.wasm` to use your own build. The script generates a local debug key if needed, checks the APK signature and writes `android/build/NotesReaderCloud.apk`.
 

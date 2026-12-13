@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     private TextView libraryTitle, noteCount;
     private android.app.Dialog drawer;
 
-    private int paper, ink, muted, surface, chip, accent, onAccent, outline;
+    int paper, ink, muted, surface, chip, accent, onAccent, outline;
     private static final String VIEWER = "https://notes-reader.invalid";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService coverDecoder = Executors.newSingleThreadExecutor();
@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout root;
     private WebView reader;
+    private NativeReader nativeReader;
     private int screen;
     private boolean subpage;
 
@@ -132,7 +133,7 @@ public final class MainActivity extends Activity {
         if (uri != null && "content".equals(uri.getScheme())) pending.add(uri);
     }
 
-    private int dp(int value) {
+    int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
@@ -159,7 +160,7 @@ public final class MainActivity extends Activity {
         return ++screen;
     }
 
-    private TextView text(String value, int size) {
+    TextView text(String value, int size) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
@@ -167,14 +168,14 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private GradientDrawable background(int color, int radius) {
+    GradientDrawable background(int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(radius));
         return shape;
     }
 
-    private Button button(String title, Runnable action) {
+    Button button(String title, Runnable action) {
         Button view = new Button(this);
         view.setAllCaps(false);
         view.setText(title);
@@ -188,7 +189,7 @@ public final class MainActivity extends Activity {
         return view;
     }
 
-    private void buttonStyle(Button button, int fill, int foreground, int radius) {
+    void buttonStyle(Button button, int fill, int foreground, int radius) {
         button.setTextColor(foreground);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(dark ? 0x28ffffff : 0x22000000),
                 background(fill, radius), null));
@@ -656,7 +657,7 @@ public final class MainActivity extends Activity {
         } catch (Exception ex) { updateProgress(message(ex), -1, false); }
     }
 
-    private ImageButton icon(LibraryIcon.Shape shape, String label, Runnable action) {
+    ImageButton icon(LibraryIcon.Shape shape, String label, Runnable action) {
         ImageButton view = new ImageButton(this);
         view.setContentDescription(label);
         view.setImageDrawable(new LibraryIcon(shape, ink));
@@ -1067,7 +1068,8 @@ public final class MainActivity extends Activity {
         int request = layout(title, true);
         TextView heading = (TextView) root.getChildAt(0);
         root.removeView(heading);
-        heading.setPadding(dp(11), 0, 0, 0);
+        heading.setTextSize(17);
+        heading.setPadding(dp(4), 0, dp(6), 0);
         heading.setSingleLine(true);
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1112,7 +1114,7 @@ public final class MainActivity extends Activity {
                     loading.setVisibility(View.GONE);
                     if (!"Showing a cached copy".contentEquals(status.getText())) status.setVisibility(View.GONE);
                     File promoted = new File(files, key);
-                    render(note, promoted, Cloud.filename(key).toLowerCase(Locale.ROOT).endsWith(".pdf"));
+                    render(toolbar, note, promoted, Cloud.filename(key).toLowerCase(Locale.ROOT).endsWith(".pdf"));
                 });
             } catch (Exception ex) {
                 runOnUiThread(() -> { if (screen == request) { loading.setVisibility(View.GONE); status.setText(message(ex)); } });
@@ -1259,7 +1261,23 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void render(File note, File promoted, boolean pdf) {
+    private void render(LinearLayout toolbar, File note, File promoted, boolean pdf) {
+        if (!pdf) {
+            try {
+                nativeReader = new NativeReader(this, toolbar, prefs, note, promoted, () -> {
+                    closeReader();
+                    renderClassic(note, promoted, false);
+                });
+                root.addView(nativeReader, new LinearLayout.LayoutParams(-1, 0, 1));
+                return;
+            } catch (UnsatisfiedLinkError unavailable) {
+                // Builds without a matching native ABI still support the classic viewer.
+            }
+        }
+        renderClassic(note, promoted, pdf);
+    }
+
+    private void renderClassic(File note, File promoted, boolean pdf) {
         reader = new WebView(this);
         reader.setBackgroundColor(paper);
         WebSettings settings = reader.getSettings();
@@ -1318,6 +1336,11 @@ public final class MainActivity extends Activity {
     }
 
     private void closeReader() {
+        if (nativeReader != null) {
+            nativeReader.close();
+            root.removeView(nativeReader);
+            nativeReader = null;
+        }
         if (reader == null) return;
         root.removeView(reader);
         reader.destroy();

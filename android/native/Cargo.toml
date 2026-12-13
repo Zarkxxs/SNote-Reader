@@ -1,0 +1,12 @@
+[package]
+name="snote_reader"
+version="0.1.0"
+edition="2021"
+[lib]
+crate-type=["cdylib"]
+[dependencies]
+jni="0.21"
+sdocx={path="../../../sdocx-sdocx-wasm-v1.2.1/crates/sdocx",features=["render"]}
+resvg="0.47.0"
+[profile.release]
+strip=true
