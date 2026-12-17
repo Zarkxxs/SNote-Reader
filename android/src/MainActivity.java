@@ -89,6 +89,15 @@ public final class MainActivity extends Activity {
         home();
     }
 
+    private static final String[] ACCENTS = {"Purple", "Blue", "Teal", "Green", "Orange", "Rose"};
+    private static final int[] LIGHT_ACCENTS = {0xff6044cf, 0xff205cc5, 0xff007267, 0xff28733a, 0xffb94220, 0xffb52856};
+    private static final int[] DARK_ACCENTS = {0xffb4a4ff, 0xff90baff, 0xff58d6c7, 0xff91d69c, 0xffffad8d, 0xffff9fb9};
+
+    private int accentIndex() {
+        int index = prefs.getInt("accent", 4);
+        return index >= 0 && index < ACCENTS.length ? index : 4;
+    }
+
     private void applyColors() {
         int theme = prefs.getInt("theme", 0);
         setTheme(theme == 2 || (theme == 0 && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -100,8 +109,8 @@ public final class MainActivity extends Activity {
         muted = dark ? 0xffaaa9ac : 0xff656569;
         surface = dark ? 0xff232324 : 0xffffffff;
         chip = dark ? 0xff343435 : 0xffefeff0;
-        accent = dark ? 0xffffad8d : 0xffbd4526;
-        onAccent = dark ? 0xff33170e : 0xffffffff;
+        accent = (dark ? DARK_ACCENTS : LIGHT_ACCENTS)[accentIndex()];
+        onAccent = dark ? 0xff15151c : 0xffffffff;
         outline = dark ? 0xff424244 : 0xffdedee0;
         getWindow().setStatusBarColor(paper);
         getWindow().setNavigationBarColor(paper);
@@ -250,7 +259,50 @@ public final class MainActivity extends Activity {
         addSpaced(root, row, -1, 3);
     }
 
-    private void settings() {
+    private void accentPicker(ScrollView scroller) {
+        int selected = accentIndex();
+        int[] colors = dark ? DARK_ACCENTS : LIGHT_ACCENTS;
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setPadding(dp(12), dp(14), dp(12), dp(8));
+        group.setBackground(background(surface, 16));
+        TextView title = text("Accent color", 17);
+        title.setPadding(dp(8), 0, dp(8), 0);
+        group.addView(title);
+        TextView value = text(ACCENTS[selected], 14);
+        value.setTextColor(accent);
+        value.setPadding(dp(8), 0, dp(8), dp(4));
+        group.addView(value);
+        LinearLayout row = new LinearLayout(this);
+        for (int i = 0; i < colors.length; i++) {
+            final int choice = i;
+            Button swatch = button(i == selected ? "\u2713" : "", () -> {
+                if (choice == selected) return;
+                prefs.edit().putInt("accent", choice).apply();
+                applyColors();
+                settings(scroller.getScrollY());
+            });
+            swatch.setContentDescription(ACCENTS[i]);
+            swatch.setSelected(i == selected);
+            swatch.setTextSize(19);
+            swatch.setTextColor(onAccent);
+            swatch.setPadding(0, 0, 0, 0);
+            GradientDrawable dot = background(colors[i], 18);
+            dot.setSize(dp(32), dp(32));
+            android.graphics.drawable.LayerDrawable layer = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{dot});
+            layer.setLayerGravity(0, Gravity.CENTER);
+            layer.setLayerSize(0, dp(32), dp(32));
+            swatch.setBackground(new RippleDrawable(ColorStateList.valueOf(chip), layer, null));
+            row.addView(swatch, new LinearLayout.LayoutParams(0, dp(48), 1));
+        }
+        group.addView(row);
+        addSpaced(root, group, -1, 3);
+    }
+
+    private void settings() { settings(0); }
+
+    private void settings(int scrollY) {
         layout(hasAccount() ? "Settings" : "SNote Reader", true);
         if (hasAccount()) {
             TextView heading = (TextView) root.getChildAt(0);
@@ -292,7 +344,9 @@ public final class MainActivity extends Activity {
             addSpaced(root, button("Use Supabase", this::supabaseSettings), -1, 8);
         }
         addSpaced(root, supporting("Display"), -1, 4);
-        preference("Appearance", "theme", new String[]{"System", "Light", "Dark"});
+        preference("Theme", "theme", new String[]{"System", "Light", "Dark"});
+        accentPicker(scroller);
+        scroller.post(() -> scroller.scrollTo(0, scrollY));
         preference("Library layout", "list-layout", new String[]{"Grid", "Rows"});
     }
 
@@ -321,8 +375,21 @@ public final class MainActivity extends Activity {
         state.putString("pending-google-account", google.pendingAccount());
     }
 
+    @Override protected void onPause(){
+        if(nativeReader!=null)nativeReader.flush();
+        super.onPause();
+    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==NativeReader.IMAGE){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&nativeReader!=null)nativeReader.importImage(data.getData());
+            return;
+        }
+        if (request == NativeReader.SAVE_NOTE) {
+            if (result == RESULT_OK && data != null && data.getData() != null && nativeReader != null)
+                nativeReader.exportTo(data.getData());
+            return;
+        }
         if (request == PICK_NOTES) {
             if (result == RESULT_OK && data != null) {
                 add(data.getData());
@@ -483,13 +550,14 @@ public final class MainActivity extends Activity {
             String key = target.getItem(i), revision = target.notes.get(key);
             File staged = new File(target.queue, key), local = new File(target.files, key);
             File image = new File(target.previews, key), stamp = new File(target.previews, key + ".version");
-            String version = staged.exists() ? "pending-" + staged.lastModified() : revision;
+            boolean edited=new File(target.files,key+".edited").isFile();
+            String version = staged.exists() ? "pending-" + staged.lastModified() : edited ? "edited-"+local.lastModified() : revision;
             String attempt = target.storage + "/" + key + ":" + version;
             try {
                 if (!attemptedCovers.add(attempt)) continue;
                 if (image.isFile() && version.equals(readMarker(stamp))) continue;
                 File source = staged.isFile() ? staged : local.isFile() &&
-                        (revision.isEmpty() || revision.equals(readMarker(new File(target.files, key + ".version")))) ? local : null;
+                        (edited || revision.isEmpty() || revision.equals(readMarker(new File(target.files, key + ".version")))) ? local : null;
                 File temp = File.createTempFile("cover-", ".tmp", target.previews);
                 generatingCover = true;
                 covers.load(store(), key, source, temp, saved -> {
@@ -510,6 +578,7 @@ public final class MainActivity extends Activity {
     }
 
     private void home() {
+        if (nativeReader != null && nativeReader.interceptBack()) return;
         if (!hasAccount()) { settings(); return; }
         if (libraryGrid != null) {
             chooseFolder();
@@ -545,8 +614,9 @@ public final class MainActivity extends Activity {
         search.setHint("Search notes");
         search.setText(query);
         search.setPadding(dp(16), 0, dp(16), 0);
-        search.setBackground(background(chip, 20));
-        search.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
+        GradientDrawable searchBox=background(surface,9);
+        searchBox.setStroke(dp(1),outline);
+        search.setBackground(searchBox);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -555,19 +625,15 @@ public final class MainActivity extends Activity {
             }
             @Override public void afterTextChanged(Editable s) { }
         });
-        toolbar.addView(icon(LibraryIcon.Shape.SEARCH, "Search notes", () -> {
-            boolean show = search.getVisibility() != View.VISIBLE;
-            search.setVisibility(show ? View.VISIBLE : View.GONE);
-            android.view.inputmethod.InputMethodManager keyboard = (android.view.inputmethod.InputMethodManager)
-                    getSystemService(INPUT_METHOD_SERVICE);
-            if (show) {
-                search.requestFocus();
-                keyboard.showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
-            } else {
-                search.setText("");
-                keyboard.hideSoftInputFromWindow(search.getWindowToken(), 0);
-            }
-        }));
+        ImageButton layoutToggle=icon(LibraryIcon.Shape.GRID,"Switch library layout",()->{
+            int choice=prefs.getInt("list-layout",0)==1?0:1;
+            prefs.edit().putInt("list-layout",choice).apply();
+            libraryGrid=null;
+            home();
+        });
+        if(prefs.getInt("list-layout",0)==0)
+            layoutToggle.setImageDrawable(new LibraryIcon(LibraryIcon.Shape.LIST,ink));
+        toolbar.addView(layoutToggle);
         ImageButton options = icon(LibraryIcon.Shape.MORE, "Library options", null);
         options.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, options);
@@ -577,7 +643,18 @@ public final class MainActivity extends Activity {
         });
         toolbar.addView(options);
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
-        content.addView(search, new LinearLayout.LayoutParams(-1, dp(44)));
+        LinearLayout searchRow=new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.setBackground(searchBox);
+        search.setBackground(null);
+        search.setPadding(0,0,dp(10),0);
+        searchRow.addView(icon(LibraryIcon.Shape.SEARCH,"Search notes",()->{
+            search.requestFocus();
+            ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                    .showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }));
+        searchRow.addView(search,new LinearLayout.LayoutParams(0,-1,1));
+        content.addView(searchRow,new LinearLayout.LayoutParams(-1,dp(46)));
         LinearLayout summary = new LinearLayout(this);
         summary.setGravity(Gravity.CENTER_VERTICAL);
         noteCount = text("", 13);
@@ -604,10 +681,10 @@ public final class MainActivity extends Activity {
         content.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         GridView grid = new GridView(this);
         grid.setNumColumns(prefs.getInt("list-layout", 0) == 1 ? 1 : GridView.AUTO_FIT);
-        grid.setColumnWidth(dp(wide() ? 152 : 138));
+        grid.setColumnWidth(dp(wide() ? 190 : 138));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setHorizontalSpacing(dp(12));
-        grid.setVerticalSpacing(dp(14));
+        grid.setHorizontalSpacing(dp(16));
+        grid.setVerticalSpacing(dp(12));
         grid.setPadding(0, dp(6), 0, dp(84));
         grid.setClipToPadding(false);
         body.addView(grid);
@@ -620,8 +697,8 @@ public final class MainActivity extends Activity {
                     .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             startActivityForResult(pick, PICK_NOTES);
         });
-        addFiles.setImageDrawable(new LibraryIcon(LibraryIcon.Shape.ADD, 0xffffffff));
-        addFiles.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff), background(0xffce5030, 28), null));
+        addFiles.setImageDrawable(new LibraryIcon(LibraryIcon.Shape.ADD, onAccent));
+        addFiles.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff), background(accent, 28), null));
         addFiles.setElevation(dp(4));
         FrameLayout.LayoutParams floating = new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM | Gravity.END);
         floating.bottomMargin = dp(16);
@@ -715,6 +792,7 @@ public final class MainActivity extends Activity {
             counts.put(folder, counts.getOrDefault(folder, 0) + 1);
         }
         folderTab("All notes", null, library.notes.size());
+        folderTab("Trash",TRASH_TAB,trashEntries(library).size());
         if (!counts.isEmpty()) {
             TextView label = supporting("Folders");
             label.setPadding(dp(12), dp(22), 0, dp(8));
@@ -724,6 +802,70 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static final String TRASH_TAB="/trash";
+    private List<File> trashEntries(Library lib){
+        List<File> notes=new ArrayList<>();
+        File[] dirs=new File(lib.storage,"trash").listFiles();
+        if(dirs!=null)for(File dir:dirs){
+            File[] files=dir.listFiles();
+            if(files!=null)for(File file:files)if(file.isFile()&&Cloud.validKey(file.getName()))notes.add(file);
+        }
+        notes.sort((a,b)->b.getParent().compareTo(a.getParent()));
+        return notes;
+    }
+    private void trashView(Library lib){
+        List<File> files=trashEntries(lib);
+        AlertDialog.Builder box=new AlertDialog.Builder(this).setTitle("Trash").setNegativeButton("Close",null);
+        if(files.isEmpty())box.setMessage("Deleted local notes appear here. Online-only notes use Google Drive Trash.");
+        else{
+            String[] labels=new String[files.size()];
+            for(int i=0;i<files.size();i++)labels[i]=Cloud.notePath(files.get(i).getName());
+            box.setItems(labels,(d,i)->{
+                File file=files.get(i);
+                new AlertDialog.Builder(this).setTitle(labels[i]).setMessage("Restore to this device as a local note?")
+                 .setPositiveButton("Restore",(a,w)->trashAction(lib,file,false))
+                 .setNegativeButton("Cancel",null).setNeutralButton("Delete permanently",(a,w)->
+                   new AlertDialog.Builder(this).setTitle("Permanently delete "+labels[i]+"?")
+                    .setMessage("This cannot be undone.").setNegativeButton("Cancel",null)
+                    .setPositiveButton("Delete permanently",(b,v)->trashAction(lib,file,true)).show()).show();
+            });
+        }
+        box.show();
+    }
+    private void trashAction(Library lib,File file,boolean purge){
+        if(syncing||library!=lib){Toast.makeText(this,"Wait for sync to finish",Toast.LENGTH_SHORT).show();return;}
+        String key=file.getName();
+        try{
+            if(!file.isFile()||!Cloud.validKey(key)||!new File(lib.storage,"trash").equals(file.getParentFile().getParentFile()))throw new IOException("Trash entry unavailable");
+            File inkFile=Handwriting.layer(file);
+            if(purge){
+                if(inkFile.exists()&&!inkFile.delete()||!file.delete())throw new IOException("Could not delete note");
+            }else{
+                String dest=key;
+                int i=1;
+                while(lib.notes.containsKey(dest)||new File(lib.files,dest).exists()||new File(lib.queue,dest).exists()
+                        ||new File(lib.files,dest+".copy").exists()||new File(lib.files,dest+".edited").exists()||new File(lib.files,dest+".ink.json").exists()){
+                    String name=Cloud.filename(key);
+                    dest=Cloud.noteKey(Cloud.folderName(key),Cloud.title(key)+" restored ("+(i++)+")"+name.substring(name.lastIndexOf('.')));
+                    if(!Cloud.validKey(dest))throw new IOException("Rename the conflicting note first");
+                }
+                File target=new File(lib.files,dest),copy=new File(target+".copy"),edited=new File(target+".edited");
+                if(!copy.createNewFile())throw new IOException("Name in use");
+                if(!edited.createNewFile()){copy.delete();throw new IOException("Name in use");}
+                try{
+                    if(inkFile.exists()&&!inkFile.renameTo(Handwriting.layer(target)))throw new IOException("Could not restore ink");
+                    if(!file.renameTo(target))throw new IOException("Could not restore note");
+                }catch(IOException e){
+                    Handwriting.layer(target).renameTo(inkFile);copy.delete();edited.delete();throw e;
+                }
+                Map<String,String> entries=new LinkedHashMap<>(lib.notes);
+                entries.put(dest,"");lib.replace(entries);writeCatalog(lib,entries);
+            }
+            file.getParentFile().delete();
+            updateFolderTabs();
+            Toast.makeText(this,purge?"Permanently deleted":"Restored to this device",Toast.LENGTH_SHORT).show();
+        }catch(IOException e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
     private void folderTab(String label, String filter, int count) {
         boolean selected = Objects.equals(folderFilter, filter);
         LinearLayout row = new LinearLayout(this);
@@ -732,7 +874,7 @@ public final class MainActivity extends Activity {
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(chip),
                 background(selected ? (dark ? chip : 0xffe1e1e3) : 0x00000000, 18), null));
         ImageView mark = new ImageView(this);
-        mark.setImageDrawable(new LibraryIcon(filter == null ? LibraryIcon.Shape.NOTES : LibraryIcon.Shape.FOLDER,
+        mark.setImageDrawable(new LibraryIcon(filter == null ? LibraryIcon.Shape.NOTES : TRASH_TAB.equals(filter)?LibraryIcon.Shape.TRASH:LibraryIcon.Shape.FOLDER,
                 selected ? accent : muted));
         row.addView(mark, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView title = text(label, 15);
@@ -746,6 +888,7 @@ public final class MainActivity extends Activity {
         row.setFocusable(true);
         row.setSelected(selected);
         row.setOnClickListener(v -> {
+            if(TRASH_TAB.equals(filter)){if(drawer!=null)drawer.dismiss();trashView(library);return;}
             folderFilter = filter;
             library.filter();
             updateFolderTabs();
@@ -892,6 +1035,7 @@ public final class MainActivity extends Activity {
                     String key = note.getString("name");
                     if (Cloud.validKey(key)) refreshed.put(key, note.optString("updated_at"));
                 }
+                addEdited(target, refreshed);
                 for (String cached : localNotes(target.files).keySet()) {
                     if (!refreshed.containsKey(cached)) forget(target, cached);
                 }
@@ -936,16 +1080,54 @@ public final class MainActivity extends Activity {
         Map<String, String> updated = new LinkedHashMap<>(target.notes);
         worker.execute(() -> {
             try {
-                if (destination == null) target.store.delete(key);
-                else target.store.rename(key, destination);
-                String revision = updated.remove(key);
-                if (destination != null) {
-                    updated.put(destination, revision);
-                    for (File dir : new File[]{target.files, target.previews}) {
-                        new File(dir, key).renameTo(new File(dir, destination));
+                boolean local=new File(target.files,key+".copy").isFile();
+                String[] suffixes={"",".copy",".edited",".ink.json",".version"};
+                if(destination==null){
+                    File source=new File(target.files,key);
+                    File archived=null;
+                    if(source.isFile()){
+                        File dir=directory(directory(target.storage,"trash"),System.currentTimeMillis()+"-"+UUID.randomUUID());
+                        archived=new File(dir,key);
+                        File inkFile=Handwriting.layer(source);
+                        if(inkFile.exists()&&!inkFile.renameTo(Handwriting.layer(archived)))throw new IOException("Cannot move handwriting to Trash");
+                        if(!source.renameTo(archived)){
+                            Handwriting.layer(archived).renameTo(inkFile);throw new IOException("Cannot move note to Trash");
+                        }
+                    }else if(local)throw new IOException("Local copy missing");
+                    try{if(!local)target.store.delete(key);}
+                    catch(Exception e){
+                        if(archived!=null&&archived.renameTo(source))Handwriting.layer(archived).renameTo(Handwriting.layer(source));
+                        throw e;
+                    }
+                    for(String suffix:suffixes){
+                        File f=new File(target.files,key+suffix);
+                        if(f.exists()&&!f.delete())throw new IOException("Could not remove local note data");
+                    }
+                    forget(target,key);
+                    updated.remove(key);
+                }else{
+                    java.util.LinkedHashMap<File,File> moved=new java.util.LinkedHashMap<>();
+                    try{
+                        for(String suffix:suffixes){
+                            File from=new File(target.files,key+suffix),to=new File(target.files,destination+suffix);
+                            if(to.exists())throw new IOException("Name already in use");
+                            if(!from.exists())continue;
+                            if(!from.renameTo(to))throw new IOException("Could not rename local note data");
+                            moved.put(from,to);
+                        }
+                        if(!local)target.store.rename(key,destination);
+                    }catch(Exception error){
+                        for(Map.Entry<File,File> entry:moved.entrySet()){
+                            if(!entry.getValue().renameTo(entry.getKey()))throw new IOException("Rename interrupted. Check both note names.",error);
+                        }
+                        throw error;
+                    }
+                    updated.put(destination,updated.remove(key));
+                    for(String suffix:new String[]{"",".version"}){
+                        File preview=new File(target.previews,key+suffix);
+                        if(preview.exists())preview.renameTo(new File(target.previews,destination+suffix));
                     }
                 }
-                forget(target, key);
                 publish(target, updated);
                 writeCatalog(target, updated);
                 runOnUiThread(() -> { syncing = false; if (!isDestroyed() && target == library) sync(false); });
@@ -988,6 +1170,9 @@ public final class MainActivity extends Activity {
         if (progressPercent >= 0) syncBar.setProgress(progressPercent);
     }
 
+    private static void addEdited(Library target,Map<String,String> entries){
+        for(String k:localNotes(target.files).keySet())if(new File(target.files,k+".edited").isFile())entries.put(k,"");
+    }
     private static Map<String, String> catalog(Library target) {
         Map<String, String> entries = localNotes(target.queue);
         try (InputStream input = new FileInputStream(new File(target.storage, "catalog.json"))) {
@@ -1000,6 +1185,7 @@ public final class MainActivity extends Activity {
                 if (Cloud.validKey(key)) entries.put(key, data.optString(key));
             }
         } catch (Exception ignored) { entries.putAll(localNotes(target.files)); }
+        addEdited(target,entries);
         return entries;
     }
 
@@ -1068,6 +1254,7 @@ public final class MainActivity extends Activity {
         int request = layout(title, true);
         TextView heading = (TextView) root.getChildAt(0);
         root.removeView(heading);
+        root.setPadding(0,0,0,0);
         heading.setTextSize(17);
         heading.setPadding(dp(4), 0, dp(6), 0);
         heading.setSingleLine(true);
@@ -1075,7 +1262,11 @@ public final class MainActivity extends Activity {
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.addView(icon(LibraryIcon.Shape.BACK, "Back to library", this::home));
         toolbar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        addSpaced(root, toolbar, -1, 9);
+        toolbar.setPadding(dp(4),0,dp(4),0);
+        root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(56)));
+        View line = new View(this);
+        line.setBackgroundColor(outline);
+        root.addView(line,new LinearLayout.LayoutParams(-1,1));
         TextView status = supporting("Opening note…");
         root.addView(status);
         ProgressBar loading = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -1088,7 +1279,7 @@ public final class MainActivity extends Activity {
             File staged = new File(queue, key);
             try {
                 if (staged.isFile()) local = staged;
-                else if (online && !revision.isEmpty() && (!preferLocal || !local.isFile())) {
+                else if (online && !new File(files,key+".edited").isFile() && !revision.isEmpty() && (!preferLocal || !local.isFile())) {
                     File marker = new File(files, key + ".version");
                     if (!local.isFile() || !revision.equals(readMarker(marker))) {
                         File temp = File.createTempFile("download-", ".tmp", files);
@@ -1149,7 +1340,7 @@ public final class MainActivity extends Activity {
             setOrientation(row ? HORIZONTAL : VERTICAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(1), dp(1), dp(1), dp(8));
-            GradientDrawable card = MainActivity.this.background(row ? surface : paper, 14);
+            GradientDrawable card = MainActivity.this.background(row ? surface : paper, 7);
             setBackground(new RippleDrawable(ColorStateList.valueOf(dark ? 0x28ffffff : 0x22000000), card, null));
             setClipToOutline(true);
             FrameLayout cover = new FrameLayout(MainActivity.this) {
@@ -1158,7 +1349,7 @@ public final class MainActivity extends Activity {
                     super.onMeasure(width, height);
                 }
             };
-            GradientDrawable sheet = MainActivity.this.background(surface, 12);
+            GradientDrawable sheet = MainActivity.this.background(surface, 6);
             sheet.setStroke(dp(1), outline);
             cover.setBackground(sheet);
             cover.setClipToOutline(true);
@@ -1174,8 +1365,8 @@ public final class MainActivity extends Activity {
             cover.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
             title = text("", 15);
             title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            title.setPadding(dp(4), dp(7), dp(4), 0);
-            title.setMaxLines(2);
+            title.setPadding(dp(1), 0, 0, 0);
+            title.setMaxLines(1);
             title.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout caption = new LinearLayout(MainActivity.this);
             caption.setOrientation(VERTICAL);
@@ -1188,13 +1379,14 @@ public final class MainActivity extends Activity {
             more.setGravity(Gravity.CENTER);
             more.setFocusable(false);
             more.setOnClickListener(v -> actions());
-            line.addView(more, new LayoutParams(dp(48), dp(48)));
+            more.setTextColor(muted);
+            line.addView(more, new LayoutParams(dp(32), dp(38)));
             caption.addView(line);
             section = text("", 12);
             section.setSingleLine();
             section.setEllipsize(TextUtils.TruncateAt.END);
             section.setTextColor(muted);
-            section.setPadding(dp(4), dp(3), dp(4), 0);
+            section.setPadding(dp(1), 0, dp(1), 0);
             caption.addView(section, new LayoutParams(-1, -2));
         }
 
@@ -1207,7 +1399,7 @@ public final class MainActivity extends Activity {
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getTitle().equals("Delete")) {
                     new AlertDialog.Builder(MainActivity.this).setTitle("Delete “" + Cloud.title(selected) + "”?")
-                            .setMessage("This removes the shared copy from your synced library on all devices.")
+                            .setMessage(new File(target.files,selected+".copy").isFile()?"Move this local copy and its edits to Trash?":"Move this note to Google Drive Trash on all devices? A downloaded copy will move to local Trash.")
                             .setNegativeButton("Cancel", null).setPositiveButton("Delete",
                                     (d,w) -> changeNote(target, selected, null)).show();
                 } else {
@@ -1219,7 +1411,9 @@ public final class MainActivity extends Activity {
                     dialog.getButton(-1).setOnClickListener(v -> {
                         String name = input.getText().toString().trim();
                         String old = Cloud.filename(selected);
-                        String next = Cloud.noteKey(Cloud.folderName(selected), name + old.substring(old.lastIndexOf('.')));
+                        String extension=old.substring(old.lastIndexOf('.'));
+                        if(name.toLowerCase(java.util.Locale.ROOT).endsWith(extension.toLowerCase(java.util.Locale.ROOT)))name=name.substring(0,name.length()-extension.length()).trim();
+                        String next = Cloud.noteKey(Cloud.folderName(selected), name + extension);
                         if (name.isEmpty() || name.contains("/") || !Cloud.validKey(next)) { input.setError("Enter a valid note name"); return; }
                         if (!next.equals(selected) && target.notes.containsKey(next)) { input.setError("Name already in use"); return; }
                         dialog.dismiss();
@@ -1335,6 +1529,7 @@ public final class MainActivity extends Activity {
                 Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
     }
 
+    boolean knownNote(String key){return library!=null&&library.notes.containsKey(key);}
     private void closeReader() {
         if (nativeReader != null) {
             nativeReader.close();
@@ -1352,6 +1547,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (nativeReader != null && nativeReader.interceptBack()) return;
         if (subpage && hasAccount()) home();
         else super.onBackPressed();
     }

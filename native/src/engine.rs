@@ -1,3 +1,5 @@
+#[path = "ink_metrics.rs"]
+pub mod ink_metrics;
 use resvg::{tiny_skia, usvg};
 use std::io::Cursor;
 use std::path::Path;
@@ -38,12 +40,14 @@ pub fn init() -> Result<()> {
 #[derive(Clone, PartialEq)]
 pub struct Ink {
     pub width: i32,
+    pub editing: bool,
     pub replacements: std::collections::BTreeMap<i32, i32>,
 }
 impl Default for Ink {
     fn default() -> Self {
         Self {
             width: 100,
+            editing: false,
             replacements: Default::default(),
         }
     }
@@ -82,7 +86,7 @@ impl Document {
         match ext.as_str() {
             "sdocx" => {
                 let doc = sdocx::parse(path)?;
-                let layout = sdocx::layout_document(&doc);
+                let layout = ink_metrics::layout(&doc);
                 Ok(Self::Note(Box::new(doc), layout))
             }
             #[cfg(target_os = "linux")]
@@ -132,51 +136,58 @@ impl Document {
                     _ => sdocx::RenderColorMode::Auto,
                 };
                 let edited;
-                let (layout, index) = if ink.width == 100 && ink.replacements.is_empty() {
-                    (layout, index)
-                } else {
-                    let mut p = layout.pages.get(index).ok_or("Page not found")?.clone();
-                    let factor = ink.width as f32 / 100.;
-                    for stroke in p.page.strokes_mut() {
-                        if stroke
-                            .rendering
-                            .as_ref()
-                            .is_some_and(|r| r.properties.eraser)
-                        {
-                            continue;
+                let (layout, index) =
+                    if ink.width == 100 && ink.replacements.is_empty() && !ink.editing {
+                        (layout, index)
+                    } else {
+                        let mut p = layout.pages.get(index).ok_or("Page not found")?.clone();
+                        if ink.editing {
+                            let (w, h) = (p.page.width as f32, p.page.height as f32);
+                            p.page.objects.retain(|o| {
+                                !editable(o) && ink_metrics::photo(doc, o, w, h).is_none()
+                            });
                         }
-                        stroke.pen_width *= factor;
-                        let target = stroke
-                            .color
-                            .as_ref()
-                            .and_then(|c| ink.replacements.get(&rgb(c)))
-                            .copied();
-                        if let (Some(c), Some(v)) = (&mut stroke.color, target) {
-                            let [_, r, g, b] = v.to_be_bytes();
-                            c.r = r;
-                            c.g = g;
-                            c.b = b;
-                        }
-                        if let Some(r) = &mut stroke.rendering {
-                            let style = &mut r.style;
-                            for size in [&mut style.pen_size, &mut style.fixed_width]
-                                .into_iter()
-                                .flatten()
+                        let factor = ink.width as f32 / 100.;
+                        for stroke in p.page.strokes_mut() {
+                            if stroke
+                                .rendering
+                                .as_ref()
+                                .is_some_and(|r| r.properties.eraser)
                             {
-                                *size *= factor;
+                                continue;
                             }
-                            if let (Some(argb), Some(v)) = (&mut style.color_argb, target) {
-                                *argb = (*argb & 0xff000000) | v as u32;
+                            stroke.pen_width *= factor;
+                            let target = stroke
+                                .color
+                                .as_ref()
+                                .and_then(|c| ink.replacements.get(&rgb(c)))
+                                .copied();
+                            if let (Some(c), Some(v)) = (&mut stroke.color, target) {
+                                let [_, r, g, b] = v.to_be_bytes();
+                                c.r = r;
+                                c.g = g;
+                                c.b = b;
+                            }
+                            if let Some(r) = &mut stroke.rendering {
+                                let style = &mut r.style;
+                                for size in [&mut style.pen_size, &mut style.fixed_width]
+                                    .into_iter()
+                                    .flatten()
+                                {
+                                    *size *= factor;
+                                }
+                                if let (Some(argb), Some(v)) = (&mut style.color_argb, target) {
+                                    *argb = (*argb & 0xff000000) | v as u32;
+                                }
                             }
                         }
-                    }
-                    edited = sdocx::LayoutDocument {
-                        pages: vec![p],
-                        stored_page_count: layout.stored_page_count,
-                        omitted_trailing_blank_page: layout.omitted_trailing_blank_page,
+                        edited = sdocx::LayoutDocument {
+                            pages: vec![p],
+                            stored_page_count: layout.stored_page_count,
+                            omitted_trailing_blank_page: layout.omitted_trailing_blank_page,
+                        };
+                        (&edited, 0)
                     };
-                    (&edited, 0)
-                };
                 let page = sdocx::render_layout_page_svg(doc, layout, index, &opts)
                     .ok_or("Page not found")?;
                 let mut options = usvg::Options::default();
@@ -262,4 +273,8 @@ fn decode_pdf(bytes: Vec<u8>) -> Result<Bitmap> {
         height: info.height,
         data,
     })
+}
+
+pub fn editable(o: &sdocx::PageObject) -> bool {
+    matches!(&o.content,sdocx::PageObjectContent::Stroke(s) if o.source_offset.is_some() && !s.points.is_empty() && s.color.is_some() && !s.rendering.as_ref().is_some_and(|r|r.properties.eraser))
 }

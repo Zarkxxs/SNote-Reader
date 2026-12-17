@@ -117,7 +117,11 @@ impl Item {
     pub fn cached(&self, dir: &Path) -> bool {
         !self.is_folder
             && self.cache(dir).metadata().is_ok_and(|m| {
-                m.is_file() && m.len() > 0 && (self.size == 0 || m.len() == self.size)
+                m.is_file()
+                    && m.len() > 0
+                    && (self.size == 0
+                        || m.len() == self.size
+                        || self.cache(dir).with_extension("sdocx.edited").is_file())
             })
     }
 }
@@ -594,6 +598,15 @@ mod tests {
             note.existing(&prefs.dirs(&root.join("different")))
                 .is_none()
         );
+        let edited = Item { name: "sample.sdocx".into(), size: 4, ..Item::default() };
+        let downloaded = edited.cache(&custom.join("account"));
+        fs::write(&downloaded,b"locally edited")?;
+        assert!(edited.existing(&dirs).is_none());
+        let marker = downloaded.with_extension("sdocx.edited");
+        fs::write(&marker, b"")?;
+        assert_eq!(edited.existing(&dirs),Some(downloaded.clone()));
+        fs::remove_file(marker)?;
+        fs::remove_file(downloaded)?;
         fs::remove_file(custom_file)?;
         fs::remove_file(root.join("downloads.json"))?;
         for path in [custom.join("account"), custom, root, temp] {

@@ -43,6 +43,7 @@ fn main() {
     println!("Previews {}", destination.display());
     std::env::set_current_dir(&destination).unwrap();
     let ui = Reader::new().unwrap();
+    install_icons(&ui);
     let s = Rc::new(RefCell::new(state::State::with_store(
         &ui,
         destination.join("test.json"),
@@ -138,7 +139,7 @@ fn main() {
                     ui.set_expanded(false);
                     ui.set_ink_open(true);
                     assert!(ui.get_inks().row_count() > 0);
-                    ui.set_ink_width(175);
+                    ui.set_ink_width(175.);
                     st.ink_action(&ui, -2);
                     st.ink_action(&ui, 0x20bb82);
                     assert_eq!(ui.get_ink_target(), 0x20bb82);
@@ -149,7 +150,7 @@ fn main() {
                     assert_eq!(ui.get_page(), 6);
                     capture(&ui, "ink");
                     st.ink_action(&ui, -1);
-                    assert_eq!(ui.get_ink_width(), 100);
+                    assert_eq!(ui.get_ink_width(), 100.);
                     let first = ui.get_ink_source();
                     assert_eq!(ui.get_ink_target(), first);
                     if let Some(second) = ui.get_inks().row_data(1) {
@@ -169,7 +170,7 @@ fn main() {
                 }
                 4 => {
                     st.toggle(&ui);
-                    ui.set_dark(true);
+                    ui.set_theme(2);
                     ui.set_renaming(6);
                     ui.set_draft("Scheduling algorithms".into());
                 }
@@ -184,7 +185,7 @@ fn main() {
 
                     ui.set_renaming(0);
                     ui.set_import_files(slint::ModelRc::default());
-                    st.style(&ui);
+                    st.style(&ui, (ui.get_mode() + 1) % 3);
                 }
                 6 => {
                     st.toggle(&ui);
@@ -222,7 +223,7 @@ fn main() {
                     ui.set_bookmarks_view(false);
                     ui.set_cloud_status("".into());
                     ui.set_progress(-1.);
-                    ui.set_dark(false);
+                    ui.set_theme(1);
                     st.go(&ui, 9);
                 }
                 10 => {
@@ -240,7 +241,7 @@ fn main() {
                     st.mark(&ui);
                     st.rename_bookmark(&ui, 1, "Scheduling basics");
                     ui.set_bookmarks_view(true);
-                    ui.set_dark(true);
+                    ui.set_theme(2);
                     st.flush(&ui);
                 }
                 11 => {

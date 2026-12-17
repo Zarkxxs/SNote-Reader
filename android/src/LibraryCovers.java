@@ -49,6 +49,9 @@ final class LibraryCovers {
                     }
                     if (temporary != null) temporary.delete();
                     main.post(() -> finish(id, output, true, done));
+                } else if(NativeReader.cover(source,output)){
+                    if(temporary!=null)temporary.delete();
+                    main.post(()->finish(id,output,true,done));
                 } else {
                     File file = source, owned = temporary;
                     main.post(() -> render(id, file, owned, output, done));

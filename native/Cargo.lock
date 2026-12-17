@@ -4418,6 +4418,7 @@ version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
+ "image",
  "png 0.18.1",
  "reqwest",
  "resvg 0.47.0",
@@ -4430,6 +4431,7 @@ dependencies = [
  "url",
  "windows 0.58.0",
  "windows-sys 0.59.0",
+ "zip",
 ]
 
 [[package]]

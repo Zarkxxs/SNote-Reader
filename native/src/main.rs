@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod auth;
+mod catalog;
 mod cloud;
 mod drive;
 mod engine;
@@ -22,6 +23,7 @@ fn main() {
 
 fn run() -> engine::Result<()> {
     let ui = Reader::new()?;
+    install_icons(&ui);
     let app = Rc::new(RefCell::new(state::State::new(&ui)));
     if let Some(path) = std::env::args_os().nth(1) {
         app.borrow_mut().open(&ui, PathBuf::from(path));
@@ -47,6 +49,22 @@ fn run() -> engine::Result<()> {
             }
         }
     }
+    connect!(on_pen_command, pen_command, action);
+    let weak = ui.as_weak();
+    let owner = app.clone();
+    ui.on_stroke(move |page, x, y, event| {
+        if let Some(window) = weak.upgrade() {
+            owner.borrow_mut().stroke(&window, page, x, y, event);
+        }
+    });
+    let weak = ui.as_weak();
+    let edit_owner=app.clone();
+    ui.window().on_close_requested(move || {
+        if weak.upgrade().is_some_and(|ui|!edit_owner.try_borrow_mut().is_ok_and(|mut s|s.flush_edits(&ui))){
+            return slint::CloseRequestResponse::KeepWindowShown;
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
     connect!(on_go, go, page);
     connect!(on_zoom_by, zoom, delta);
     connect!(on_toggle, toggle);
@@ -62,7 +80,7 @@ fn run() -> engine::Result<()> {
         }
     });
     connect!(on_ink_action, ink_action, code);
-    connect!(on_style_page, style);
+    connect!(on_style_page, style, mode);
     let drive = Rc::new(RefCell::new(cloud::Cloud::new(&ui)));
     let actions = drive.clone();
     let weak = ui.as_weak();

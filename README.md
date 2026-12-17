@@ -6,7 +6,7 @@ This is an independent reader for exported files. It does not connect to Samsung
 
 ## Screenshots
 
-The same handwritten SDOCX page before and after adjusting the ink. The original file stays unchanged.
+The same handwritten SDOCX page before and after previewing ink adjustments in reading mode. The original file stays unchanged.
 
 | Original ink at 100% width | Green ink at 175% width |
 | --- | --- |
@@ -22,7 +22,7 @@ Download the Windows EXE or Linux AppImage below to read local files immediately
 
 **With Google Drive**
 
-Choose the Drive-enabled download for your platform below. **Both Linux v0.1.2 AppImages are untested on Linux.** Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
+The Drive-enabled links point to the latest published release, which can be older than the builds on the main branch. **Both Linux AppImages are untested on Linux.** Choose **Google Drive → Connect Google Drive** and sign in with your Google account. No client JSON or Google Cloud project is needed.
 
 | Platform | Drive-free by default | With Google Drive |
 | --- | --- | --- |
@@ -34,6 +34,10 @@ Choose the Drive-enabled download for your platform below. **Both Linux v0.1.2 A
 [Download the Android APK](https://github.com/Zarkxxs/SNote-Reader/raw/main/downloads/SNoteReader-Android.apk) for ARM64 devices running Android 7 or newer. This debug build uses its existing Google registration. Drive sign-in requires Google Play services.
 
 [SHA-256 checksums](downloads/SHA256SUMS) cover the three files in this repository's `downloads/` folder. Check the [release checksums](https://github.com/Zarkxxs/SNote-Reader/releases/latest/download/SHA256SUMS.txt) for all five release downloads.
+
+### Appearance
+
+In **Settings**, choose **System**, **Light** or **Dark** and select a purple, blue, teal, green, orange or rose accent. In the desktop reader, the three-dot menu lets you change the app theme and SDOCX page color independently. Choose **System** to follow your device. Appearance stays on this device and leaves page colors and ink unchanged.
 
 ### First run
 
@@ -56,11 +60,31 @@ sudo apt install poppler-utils libsecret-tools xdg-utils
 
 ## Reading and organizing
 
-- On desktop, switch between **Page** and **Continuous**. Enter a page number, use the arrow keys or press Home or End. Zoom from 30% to 400%. Press 0 to fit the width.
-- **Save page** or Ctrl+D toggles a bookmark. Rename saved pages in the sidebar. Choose **Delete** then **Confirm** to remove one without leaving the current page. Ctrl+B collapses or expands it. Reading position and bookmarks stay on the device.
-- Open **Ink** on an SDOCX note. Adjust width from 50% to 250%. Select an original swatch and a replacement, or select **Swap** to exchange colors. **Restore** resets one color and **Reset all** restores all ink settings. Changes affect handwriting across the note and reset when a file opens. Images and PDFs are unaffected.
+- The desktop library combines up to 48 recently opened local file paths with your Drive listing. Local paths stay in the device's reading preferences. First-page previews are generated on demand for local and downloaded files. Opening a cloud-only note downloads it.
+- Use **Recent** for previously opened notes or **Bookmarks** for notes with saved pages. Use **Google Drive** for folder management, moves and syncing. **Resume reading** takes you back to the open note.
+- In the desktop reader, open **…** to switch between **Single page** and **Continuous**. Enter a page number, use the arrow keys or press Home or End. Zoom from 30% to 400%. Press 0 to fit the width.
+- The bookmark icon or Ctrl+D toggles a bookmark. Open **…** next to a saved page in the sidebar to rename or delete it. Choose **Delete** then **Confirm** to remove one without leaving the current page. Ctrl+B collapses or expands it. Reading position and bookmarks stay on the device.
+- Open the **sliders** icon on an SDOCX note. Adjust width from 50% to 250%. Select an original swatch and a replacement, or select **Swap** to exchange colors. **Restore** resets one color and **Reset all** restores all ink settings. In reading mode changes are previews. In Edit mode, width and color changes autosave to the document. Width applies to handwriting across all pages. The slider returns to 100% when you reopen the file because the saved thickness is now the baseline. On Android, use **Stroke width > All handwriting > Apply** while editing. Images and PDFs are unaffected.
 - Android offers grid and list views, folder filtering, search, covers, pinch zoom and vertical reading.
 - Windows and Linux have no fixed file-size cap for local files or Google Drive transfers. Available memory, disk space, Drive quotas and transfer timeouts still matter. Android imports and transfers retain a 128 MiB per-file limit. Use unlocked copies of PDFs.
+
+### Managing notes
+
+Open the note menu in the library and choose **Rename** or **Delete**. The desktop app keeps the extension when you rename a file. Deleting a local desktop note moves it to **SNote Trash** beside the original. Choose **Undo** to restore the last deletion. Open **Trash** in the sidebar and select a note to restore it or confirm permanent deletion. To include older deletions, choose **Find trash folder** and select the existing **SNote Trash** directory. Restoring keeps any newer file with the same name. These operations require a filesystem that supports hard links.
+
+Drive actions affect the synced library. On Android, the sidebar Trash keeps local copies and downloaded files you delete. Restoring them creates a local note. Use Google Drive Trash to recover the synced version. The desktop Trash section lists local notes only.
+
+### Editing SDOCX files (experimental)
+
+Notes open in reading mode. Select the pen icon to edit the opened local file directly. Changes save automatically on this device. To leave the file untouched, choose **More > Edit a copy** before writing. Downloaded files are edited locally. A new Drive revision may appear as a separate download on desktop. For read-only files, pending uploads and legacy handwriting layers, the editor automatically works on a separate copy when possible. Editing a download does not update Drive or the Samsung Notes library on another device. Copies use names such as `Lecture modified.sdocx` and `Lecture modified (2).sdocx`. Original edits keep a timestamped backup. Android keeps downloaded notes and copies in app storage. To take a copy into Samsung Notes, finish editing and use **More > Export SDOCX**.
+
+- The pen adds handwriting. Choose a color and a stroke sample to change the pen. Android has a pan tool for scrolling and zooming while editing.
+- The eraser removes entire strokes, including compatible existing handwriting. Undo restores one gesture.
+- Trace a loop fully around strokes with the lasso. Dashed borders show which strokes are selected and disappear when you switch tools. Choose a color to recolor them or the trash icon to remove them.
+- Choose the picture icon, pick an image and tap a page to place it. On desktop, drag to set the width. After placing an image, drag it to move it within the page. Choose **Edit images** and select an outlined image, including after reopening the file. Drag inside to move it, drag a corner to resize it proportionally, or choose the trash icon to delete it. **Undo** reverses each action while editing. Only rectangular images inserted by SNote Reader are supported.
+- On desktop, Replace and Swap in the ink panel preview colors while reading. Editing includes those color replacements in the SDOCX. Page appearance stays local. Ink width changes made in Edit mode are saved to the note.
+
+Changes save automatically on this device. Use the check mark to finish. Drive uploads of edits are not supported. Keep independent copies of important files, especially before clearing app data. The experimental writer supports single-layer SDK 4000 pages and checks the output before replacing the file. Unsupported layouts, grouped objects or failed integrity checks can prevent saving. Undo an unsupported change and check the save status. Samsung Notes can display images above pen marks.
 
 ## Google Drive setup
 
@@ -157,7 +181,7 @@ bash build.sh
 
 The ARM64 build uses the same sibling sdocx 1.2.1 checkout as desktop, Rust with `rustup target add aarch64-linux-android`, and NDK r27c. Set `ANDROID_NDK_HOME` if the NDK is outside `$ANDROID_HOME/ndk/27.2.12479018`. Run the script with `SNOTE_CLASSIC_ONLY=1` for a portable WebView-only build without Rust or the NDK.
 
-In the native SDOCX reader, swipe vertically, pinch to zoom or double-tap to switch between fit width and 200%. Tap the page counter to reset zoom. Open the three-dot menu for zoom, layout, page color, ink width or the classic viewer. Apply saves layout, color and ink width locally for all notes. Zoom resets each time you open a note. These preferences do not change the original file or sync to Drive. Native settings are saved separately from the classic viewer. PDFs still use the existing viewer.
+In the native SDOCX reader, swipe vertically, pinch to zoom or double-tap to switch between fit width and 200%. Tap the page counter to reset zoom. In **Single page**, each sheet starts centered and fits the available space. Swipe left or right to turn pages. When zoomed, pan to the edge before swiping to the next page. Open the three-dot menu for zoom, layout, page color, ink width or the classic viewer. Apply saves layout, color and ink width locally for all notes. Zoom resets each time you open a note. These preferences do not change the original file or sync to Drive. Native settings are saved separately from the classic viewer. PDFs still use the existing viewer.
 
 The script fetches `@twango/sdocx@1.2.1` and verifies the npm package checksum before extraction. Set `SDOCX_WASM_DIR` to a directory containing `sdocx.js` and `sdocx_bg.wasm` to use your own build. The script generates a local debug key if needed, checks the APK signature and writes `android/build/NotesReaderCloud.apk`.
 

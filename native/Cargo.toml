@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+image={version="0.25",default-features=false,features=["png","jpeg"]}
+zip = {version="8.6.0",default-features=false,features=["deflate"]}
 sdocx = { path = "../../sdocx-sdocx-wasm-v1.2.1/crates/sdocx", features = ["render"] }
 resvg = "0.47.0"
 slint = { version = "=1.14.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software"] }

@@ -217,7 +217,18 @@ fn plan(paths: &[PathBuf], items: &[Item], folder: &str) -> Result<Batch> {
     Ok(files)
 }
 
+#[path = "note_files.rs"]
+mod note_files;
+#[derive(Clone)]
+enum NoteTarget {
+    Trashed(PathBuf, PathBuf),
+    Local(PathBuf),
+    Drive(Item),
+}
 pub struct Cloud {
+    note: Option<NoteTarget>,
+    deleted: Option<(PathBuf, PathBuf)>,
+    catalog: crate::catalog::Catalog,
     tasks: Sender<Task>,
     updates: Receiver<Update>,
     cancel: Arc<AtomicBool>,
@@ -280,6 +291,9 @@ impl Cloud {
             }
         });
         Self {
+            note: None,
+            deleted: None,
+            catalog: crate::catalog::Catalog::new(),
             tasks,
             updates,
             cancel,
@@ -300,6 +314,7 @@ impl Cloud {
         self.editor.clear();
     }
     fn list(&mut self, ui: &Reader) {
+        ui.set_catalog_dirty(true);
         self.query = ui.get_search().trim().to_lowercase();
         let mut counts = std::collections::HashMap::new();
         for item in self
@@ -363,6 +378,8 @@ impl Cloud {
                         self.reset(ui);
                     }
                     self.dir = dir;
+                    self.note = None;
+                    ui.set_note_dialog(0);
                     self.items = items;
                     ui.set_signed_in(!email.is_empty());
                     ui.set_email(email.into());
@@ -406,6 +423,16 @@ impl Cloud {
         if ui.get_search().trim().to_lowercase() != self.query {
             ui.set_selection(-1);
             self.list(ui);
+        }
+        if ui.get_library() {
+            self.catalog.tick(
+                ui,
+                app,
+                &self.items,
+                &self.dir,
+                &self.locations,
+                &self.folder,
+            );
         }
     }
     fn start(&self, ui: &Reader, task: Task, text: &str) {
@@ -462,7 +489,184 @@ impl Cloud {
         self.start(ui, Task::Upload(files, folder), "Starting import…");
         Ok(())
     }
+    fn note_action(&mut self, ui: &Reader, app: &mut State, cmd: &str, index: i32) -> Result<()> {
+        if cmd == "note-find-trash" {
+            if let Some(dir) = rfd::FileDialog::new()
+                .set_title("Choose an existing SNote Trash folder")
+                .pick_folder()
+            {
+                if dir.file_name() != Some("SNote Trash".as_ref())
+                    || !dir.symlink_metadata()?.is_dir()
+                {
+                    return Err("Choose a folder named SNote Trash.".into());
+                }
+                let parent = dir.parent().ok_or("Missing original folder")?;
+                for entry in std::fs::read_dir(&dir)?.flatten() {
+                    let p = entry.path();
+                    if note_files::validate_trash(&p).is_ok()
+                        && app.settings["trash"][p.to_string_lossy().as_ref()].is_null()
+                    {
+                        app.settings["trash"][p.to_string_lossy().as_ref()] =
+                            serde_json::json!(parent.join(entry.file_name()));
+                    }
+                }
+                app.save_library(ui);
+            }
+            return Ok(());
+        }
+        if matches!(cmd, "note-restore" | "note-purge") {
+            let Some(NoteTarget::Trashed(bin, path)) = self.note.clone() else {
+                return Err("Choose a deleted note.".into());
+            };
+            note_files::validate_trash(&bin)?;
+            if bin.parent().and_then(|p| p.parent()) != path.parent()
+                || app.settings["trash"][bin.to_string_lossy().as_ref()].as_str() != path.to_str()
+            {
+                return Err("Invalid trash location.".into());
+            }
+            if cmd == "note-restore" {
+                let mut dest = path.clone();
+                let mut n = 1;
+                while dest.try_exists()? {
+                    dest = path.with_file_name(format!(
+                        "{} restored ({n}).{}",
+                        path.file_stem().unwrap_or_default().to_string_lossy(),
+                        path.extension().unwrap_or_default().to_string_lossy()
+                    ));
+                    n += 1;
+                }
+                note_files::relocate(&bin, &dest)?;
+                app.relocate_note(ui, &bin, &dest, false);
+                ui.set_message(format!("Restored {}", dest.display()).into());
+            } else {
+                note_files::purge(&bin)?;
+                if let Some(obj) = app.settings.as_object_mut() {
+                    obj.remove(&crate::state::key(&bin));
+                }
+                if let Some(obj) = app.settings["trash"].as_object_mut() {
+                    obj.remove(bin.to_string_lossy().as_ref());
+                }
+                app.save_library(ui);
+                ui.set_message("Note permanently deleted.".into());
+            }
+            if self.deleted.as_ref().is_some_and(|(p, _)| *p == bin) {
+                self.deleted = None;
+                ui.set_note_undo(false);
+            }
+            self.note = None;
+            ui.set_note_dialog(0);
+            return Ok(());
+        }
+        if cmd == "note-undo" {
+            if let Some((bin, path)) = self.deleted.clone() {
+                note_files::relocate(&bin, &path)?;
+                app.relocate_note(ui, &bin, &path, false);
+                self.deleted = None;
+                ui.set_note_undo(false);
+                ui.set_message("Note restored.".into());
+            }
+            return Ok(());
+        }
+        if cmd == "note-menu" {
+            let card = self
+                .catalog
+                .card(index)
+                .ok_or("Refresh the library first.")?;
+            let target = if card.index == -2 {
+                let p = self.catalog.local(index).ok_or("Missing trash entry")?;
+                let original = PathBuf::from(
+                    app.settings["trash"][p.to_string_lossy().as_ref()]
+                        .as_str()
+                        .ok_or("Missing original location")?,
+                );
+                ui.set_note_location(original.to_string_lossy().as_ref().into());
+                NoteTarget::Trashed(p, original)
+            } else if card.index < 0 {
+                let p = self.catalog.local(index).ok_or("Missing file path")?;
+                ui.set_note_location(p.to_string_lossy().as_ref().into());
+                NoteTarget::Local(p)
+            } else {
+                let i = self
+                    .items
+                    .get(card.index as usize)
+                    .filter(|i| !i.is_folder)
+                    .ok_or("Refresh Drive first.")?
+                    .clone();
+                ui.set_note_location(format!("Google Drive / {}", i.folder).into());
+                NoteTarget::Drive(i)
+            };
+            ui.set_note_drive(card.index >= 0);
+            ui.set_note_name(card.title.clone());
+            ui.set_note_input(card.title);
+            ui.set_note_error("".into());
+            ui.set_note_dialog(if card.index == -2 { 4 } else { 1 });
+            self.note = Some(target);
+            return Ok(());
+        }
+        let rename = cmd == "note-rename";
+        if !rename && cmd != "note-delete" {
+            return Ok(());
+        }
+        let input = ui.get_note_input();
+        match self.note.clone().ok_or("Choose a note first.")? {
+            NoteTarget::Trashed(_, _) => return Err("Choose Restore or Permanently delete.".into()),
+            NoteTarget::Drive(i) => {
+                if rename {
+                    let name = note_files::filename(&i.name, input.as_str())?;
+                    let folder = i.folder.clone();
+                    if name != i.name {
+                        self.start(ui, Task::Edit(i, name, folder), "Renaming note...");
+                    }
+                } else {
+                    self.start(ui, Task::Trash(i), "Moving to Drive Trash...");
+                }
+                ui.set_message("".into());
+            }
+            NoteTarget::Local(path) => {
+                if rename {
+                    let name = note_files::filename(
+                        &path.file_name().unwrap_or_default().to_string_lossy(),
+                        input.as_str(),
+                    )?;
+                    let dest = path.with_file_name(name);
+                    note_files::relocate(&path, &dest)?;
+                    app.relocate_note(ui, &path, &dest, false);
+                    ui.set_message("Note renamed.".into());
+                } else {
+                    let bin = note_files::trash(&path)?;
+                    app.relocate_note(ui, &path, &bin, true);
+                    self.deleted = Some((bin, path));
+                    ui.set_note_undo(true);
+                    ui.set_message("Moved to SNote Trash.".into());
+                }
+            }
+        }
+        self.note = None;
+        ui.set_note_dialog(0);
+        Ok(())
+    }
     pub fn command(&mut self, ui: &Reader, app: &mut State, cmd: &str, index: i32) {
+        if cmd.starts_with("note-") {
+            if !ui.get_library() || ui.get_busy() {
+                return;
+            }
+            if let Err(e) = self.note_action(ui, app, cmd, index) {
+                if cmd == "note-find-trash" {
+                    ui.set_message(e.to_string().into());
+                } else if cmd == "note-undo" {
+                    ui.set_message(format!("Restore failed: {e}").into());
+                } else {
+                    ui.set_note_error(e.to_string().into());
+                }
+            }
+            return;
+        }
+        if cmd == "local" {
+            if let Some(path) = self.catalog.local(index) {
+                app.open(ui, path);
+            }
+            return;
+        }
         if cmd == "cancel" {
             self.cancel.store(true, Ordering::Relaxed);
             ui.set_cloud_status("Cancelling…".into());
